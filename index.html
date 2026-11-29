@@ -339,7 +339,7 @@
       position: absolute; inset: 0; z-index: 20; display: none; place-items: center;
       background: rgba(245, 245, 247, 0.65); backdrop-filter: blur(4px); -webkit-backdrop-filter: blur(4px);
     }
-    .stage.busy .busy { display: grid; }
+    .stage.is-busy .busy { display: grid; }
     .busy-pill {
       display: inline-flex; align-items: center; gap: 9px; padding: 9px 15px; border-radius: 999px;
       background: #fff; border: 1px solid var(--line); box-shadow: var(--shadow-md);
@@ -1277,7 +1277,7 @@
     toastTimer = setTimeout(() => t.classList.remove('show'), 3800);
   }
   function setBusy(on, text) {
-    $('#stage').classList.toggle('busy', on);
+    $('#stage').classList.toggle('is-busy', on);
     $('#topProgress').classList.toggle('on', on);
     if (text) $('#busyText').textContent = text;
   }
