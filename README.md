@@ -15,6 +15,7 @@ short_description: 3x Super-Resolution Studio (Bicubic, SRCNN, SRGAN)
 
 [![Live Studio — GitHub Pages](https://img.shields.io/badge/Live_Studio-GitHub_Pages-111113?style=for-the-badge&logo=github)](https://suryavamshikusam.github.io/resolv/)
 [![Hugging Face Space](https://img.shields.io/badge/Hugging_Face-Static_Space-f25560?style=for-the-badge&logo=huggingface&logoColor=white)](https://huggingface.co/spaces/suryavamshikusam/resolv)
+[![Project Report PDF](https://img.shields.io/badge/Project_Report-9--Slide_PDF-d63a46?style=for-the-badge&logo=adobeacrobatreader&logoColor=white)](./report/Resolv_LinkedIn_Report.pdf)
 [![PyTorch](https://img.shields.io/badge/PyTorch-Apple_Silicon_MPS-ee4c2c?style=for-the-badge&logo=pytorch&logoColor=white)](./model.py)
 [![ONNX Runtime Web](https://img.shields.io/badge/ONNX_Runtime_Web-WebGPU_%2F_WASM-005ced?style=for-the-badge&logo=webgpu&logoColor=white)](./export_onnx.py)
 

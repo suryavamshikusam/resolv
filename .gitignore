@@ -22,7 +22,7 @@ env/
 # Temporary outputs & raw training datasets
 outputs/
 uploads/
-report/
+report/img/
 tmp/
 data/bsd100_train/
 data/train/

@@ -1,0 +1,324 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Resolv — 3× Super-Resolution Studio · Project Report</title>
+<style>
+  @page { size: 1080px 1350px; margin: 0; }
+  :root {
+    --bg: #f5f5f7; --grid: #ebebef; --surface: #fff; --subtle: #f4f4f6; --stage: #ebedf0;
+    --ink: #111113; --ink2: #3c3c43; --muted: #6e6e77;
+    --line: rgba(0,0,0,.08); --line2: rgba(0,0,0,.15);
+    --coral: #f25560; --coral-deep: #d63a46; --coral-soft: #fff0f1; --green: #15803d;
+    --sans: -apple-system, BlinkMacSystemFont, "SF Pro Display", "SF Pro Text", "Inter", system-ui, sans-serif;
+    --mono: ui-monospace, "SF Mono", Menlo, monospace;
+  }
+  * { box-sizing: border-box; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+  html, body { margin: 0; padding: 0; background: #d9d9de; font-family: var(--sans); color: var(--ink); -webkit-font-smoothing: antialiased; }
+
+  .slide {
+    position: relative; width: 1080px; height: 1350px; overflow: hidden;
+    background-color: var(--bg);
+    background-image: linear-gradient(var(--grid) 1px, transparent 1px), linear-gradient(90deg, var(--grid) 1px, transparent 1px);
+    background-size: 30px 30px;
+    padding: 64px 68px 96px;
+    display: flex; flex-direction: column; gap: 26px;
+    page-break-after: always; break-after: page;
+  }
+  .slide:last-child { page-break-after: auto; break-after: auto; }
+
+  /* Top + bottom chrome, like the app's top bar */
+  .chrome { display: flex; align-items: center; justify-content: space-between; }
+  .brand { display: inline-flex; align-items: center; gap: 12px; font-weight: 700; font-size: 24px; letter-spacing: -.02em; }
+  .mark { width: 28px; height: 28px; border-radius: 50%; background: var(--coral); position: relative; flex: none; }
+  .mark::after { content: ""; position: absolute; inset: 7.5px; border: 3px solid #fff; border-radius: 50%; }
+  .chip { display: inline-flex; align-items: center; gap: 8px; padding: 6px 14px; border-radius: 999px;
+          background: var(--surface); border: 1px solid var(--line); font: 500 15px var(--mono); color: var(--muted); }
+  .chip i { width: 8px; height: 8px; border-radius: 50%; background: #22c55e; }
+  .foot { position: absolute; left: 68px; right: 68px; bottom: 40px; display: flex; justify-content: space-between; align-items: center;
+          font: 500 15px var(--mono); color: var(--muted); }
+  .dots { display: flex; gap: 7px; }
+  .dots span { width: 9px; height: 9px; border-radius: 50%; background: #d4d4da; }
+  .dots span.on { background: var(--coral); width: 26px; border-radius: 5px; }
+
+  .kicker { font: 600 17px var(--mono); color: var(--coral-deep); text-transform: uppercase; letter-spacing: .06em; }
+  h1 { margin: 0; font-size: 84px; line-height: 1.0; letter-spacing: -.035em; font-weight: 750; }
+  h2 { margin: 0; font-size: 54px; line-height: 1.06; letter-spacing: -.03em; font-weight: 720; }
+  h3 { margin: 0; font-size: 26px; letter-spacing: -.015em; font-weight: 680; }
+  p.lead { margin: 0; font-size: 25px; line-height: 1.5; color: var(--ink2); }
+  p { margin: 0; font-size: 21px; line-height: 1.55; color: var(--ink2); }
+  .coral { color: var(--coral); }
+  code, .mono { font-family: var(--mono); }
+
+  .card { background: var(--surface); border: 1px solid var(--line); border-radius: 22px; box-shadow: 0 2px 6px rgba(0,0,0,.04); }
+  .pad { padding: 28px 30px; }
+  .pill { display: inline-block; font: 600 15px var(--mono); padding: 5px 12px; border-radius: 8px;
+          background: var(--subtle); border: 1px solid var(--line); color: var(--ink2); }
+  .pill.c { background: var(--coral-soft); border-color: #f8c9ce; color: var(--coral-deep); }
+  .pill.k { background: var(--ink); color: #fff; border-color: var(--ink); }
+  .row { display: flex; gap: 22px; }
+  .grow { flex: 1; }
+
+  /* Cover */
+  .hero-img { border-radius: 22px; overflow: hidden; border: 1px solid var(--line2); box-shadow: 0 18px 50px rgba(0,0,0,.12); background: #fff; }
+  .hero-img img { display: block; width: 100%; }
+  .stats { display: grid; grid-template-columns: repeat(3, 1fr); gap: 18px; }
+  .stat { padding: 22px 24px; }
+  .stat b { display: block; font-size: 40px; letter-spacing: -.02em; }
+  .stat span { font-size: 17px; color: var(--muted); }
+
+  /* Problem slide */
+  .big-q { font-size: 44px; line-height: 1.18; letter-spacing: -.025em; font-weight: 700; }
+  .numbered { display: flex; flex-direction: column; gap: 18px; }
+  .numbered .card { display: flex; gap: 22px; align-items: flex-start; }
+  .num { flex: none; width: 46px; height: 46px; border-radius: 50%; background: var(--ink); color: #fff;
+         display: grid; place-items: center; font: 700 19px var(--mono); }
+
+  /* Model cards */
+  .mcard { display: grid; grid-template-columns: 1fr auto; gap: 10px 20px; padding: 30px 32px; }
+  .mcard.sel { border-color: var(--coral); background: var(--coral-soft); box-shadow: 0 0 0 2px var(--coral); }
+  .mcard h3 { font-size: 34px; }
+  .mcard .meta { display: flex; gap: 10px; flex-wrap: wrap; grid-column: 1 / -1; }
+  .mcard .big { text-align: right; font: 700 34px var(--mono); }
+  .mcard .big small { display: block; font: 500 15px var(--mono); color: var(--muted); }
+
+  /* Zoom compare */
+  .zoom-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 14px; }
+  .zoom-grid figure { margin: 0; }
+  .zoom-grid img { display: block; width: 100%; aspect-ratio: 1; object-fit: cover; border-radius: 14px; border: 1px solid var(--line2); image-rendering: pixelated; }
+  .zoom-grid figure.win img { border: 3px solid var(--coral); }
+  .zoom-grid figcaption { margin-top: 10px; font: 600 16px var(--mono); color: var(--ink); }
+  .zoom-grid figcaption small { display: block; font-weight: 500; color: var(--muted); margin-top: 3px; }
+
+  /* Tables */
+  table { width: 100%; border-collapse: collapse; font-size: 20px; }
+  th, td { text-align: left; padding: 16px 14px; border-bottom: 1px solid var(--line); }
+  tbody tr:last-child td { border-bottom: 0; }
+  th { font: 600 14px var(--mono); text-transform: uppercase; letter-spacing: .05em; color: var(--muted); }
+  td .v { font: 500 21px var(--mono); }
+  td.best .v { font-weight: 800; }
+  .delta { font: 500 16px var(--mono); color: var(--green); margin-left: 8px; }
+  .best-pill { font: 700 13px var(--mono); padding: 3px 9px; border-radius: 999px; background: var(--ink); color: #fff; margin-left: 8px; vertical-align: 2px; }
+  .best-pill.c { background: var(--coral-soft); color: var(--coral-deep); border: 1px solid #f8c9ce; }
+  .note { font-size: 16px; color: var(--muted); }
+
+  /* Trade-off chart */
+  .chart { position: relative; height: 430px; }
+
+  /* Pipeline */
+  .flow { display: flex; flex-direction: column; gap: 14px; }
+  .step { display: grid; grid-template-columns: 64px 1fr auto; gap: 20px; align-items: center; padding: 22px 26px; }
+  .step .ic { width: 64px; height: 64px; border-radius: 16px; background: var(--subtle); border: 1px solid var(--line);
+              display: grid; place-items: center; font: 700 20px var(--mono); color: var(--coral-deep); }
+  .arrow { text-align: center; color: var(--coral); font-size: 26px; line-height: 1; margin: -4px 0; }
+
+  .img-card { padding: 18px; }
+  .img-card img { display: block; width: 100%; border-radius: 12px; }
+
+  .links { display: flex; flex-direction: column; gap: 16px; }
+  .link { display: flex; align-items: center; justify-content: space-between; padding: 24px 28px; }
+  .link b { font-size: 24px; }
+  .link span { font: 500 19px var(--mono); color: var(--coral-deep); }
+  .tags { display: flex; flex-wrap: wrap; gap: 10px; }
+</style>
+</head>
+<body>
+
+<!-- ═══════════ 1. COVER ═══════════ -->
+<section class="slide">
+  <div class="chrome">
+    <span class="brand"><span class="mark"></span>Resolv</span>
+    <span class="chip"><i></i>WebGPU · Browser</span>
+  </div>
+  <div style="margin-top:20px" class="kicker">Project Report · Computer Vision</div>
+  <h1>3× Super-Resolution,<br><span class="coral">running in your browser.</span></h1>
+  <p class="lead">I trained <b>SRCNN</b> and <b>SRGAN</b> from scratch in PyTorch, compared them with <b>Bicubic</b> on the Set5 benchmark, and shipped all three as a client-side web studio with no server.</p>
+  <div class="hero-img"><img src="../assets/demo.png" alt="Resolv Studio"></div>
+  <div class="stats">
+    <div class="card stat"><b>30.94 dB</b><span>SRCNN · best Set5 PSNR</span></div>
+    <div class="card stat"><b class="coral">0.981</b><span>SRGAN · best VGG19 distance</span></div>
+    <div class="card stat"><b>0 servers</b><span>ONNX on WebGPU / WASM</span></div>
+  </div>
+  <div class="foot"><span>suryavamshikusam.github.io/resolv</span><span class="dots"><span class="on"></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span></span></div>
+</section>
+
+<!-- ═══════════ 2. THE QUESTION ═══════════ -->
+<section class="slide">
+  <div class="chrome"><span class="brand"><span class="mark"></span>Resolv</span><span class="chip">01 · The question</span></div>
+  <div class="kicker" style="margin-top:20px">Where it started</div>
+  <div class="big-q">My SRCNN beat Bicubic by <span class="coral">+1.87 dB</span>. At 4× zoom, fine texture still looked soft.<br><span style="color:var(--muted)">Why would the higher score look blurrier?</span></div>
+  <div class="numbered">
+    <div class="card pad"><span class="num">1</span><div><h3>Super-resolution is one-to-many</h3><p>Many different sharp images shrink down to the same low-res patch. The network has to guess which one it came from.</p></div></div>
+    <div class="card pad"><span class="num">2</span><div><h3>MSE loss rewards the average guess</h3><p>Squared pixel error is lowest when the model predicts the <b>mean</b> of all plausible textures. The mean of many sharp textures is a smooth one.</p></div></div>
+    <div class="card pad"><span class="num">3</span><div><h3>So I trained a second model, judged differently</h3><p>An SRGAN scored by a frozen <b>VGG19</b> feature network and an adversarial critic. It loses a little PSNR and gains realistic detail.</p></div></div>
+  </div>
+  <div class="card pad" style="background:var(--ink);border-color:var(--ink)">
+    <p style="color:#fff;font-size:22px"><span class="mono" style="color:#ff8a92">Perception–Distortion Trade-off</span> (Blau &amp; Michaeli, CVPR 2018): beyond a point, you can't get both pixel accuracy and perceptual realism. Resolv makes that trade-off visible.</p>
+  </div>
+  <div class="foot"><span>Resolv · Project Report</span><span class="dots"><span></span><span class="on"></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span></span></div>
+</section>
+
+<!-- ═══════════ 3. THREE METHODS ═══════════ -->
+<section class="slide">
+  <div class="chrome"><span class="brand"><span class="mark"></span>Resolv</span><span class="chip">02 · Three methods</span></div>
+  <div class="kicker" style="margin-top:20px">What's being compared</div>
+  <h2>One formula, two learned models.</h2>
+  <div class="card mcard">
+    <div><h3>Bicubic</h3><p>Fixed 4×4 Catmull-Rom spline (a = −0.75). Every pixel is a weighted average of its 16 neighbours. Fast, smooth, can't create detail.</p></div>
+    <div class="big">0<small>params</small></div>
+    <div class="meta"><span class="pill">Analytical</span><span class="pill">RGB</span><span class="pill">Baseline</span></div>
+  </div>
+  <div class="card mcard">
+    <div><h3>SRCNN</h3><p>3 conv layers (9×9 → 5×5 → 5×5) on the brightness channel <b>Y</b>. Predicts only the missing edge detail ΔY and adds it to the bicubic image.</p></div>
+    <div class="big">57K<small>params</small></div>
+    <div class="meta"><span class="pill">MSE loss</span><span class="pill">YCbCr · Y only</span><span class="pill">Global residual</span><span class="pill k">Best PSNR</span></div>
+  </div>
+  <div class="card mcard sel">
+    <div><h3>SRGAN</h3><p>8 BatchNorm-free residual blocks at low resolution, then <b>PixelShuffle(3×)</b> to the full grid. Trained against a VGG19 "eye" and a 5.2M-param critic.</p></div>
+    <div class="big coral">992K<small>params</small></div>
+    <div class="meta"><span class="pill">VGG19 + L1 + RaGAN</span><span class="pill">RGB</span><span class="pill">Sub-pixel conv</span><span class="pill c">Best realism</span></div>
+  </div>
+  <p class="note">All weights trained from scratch on BSD100 patches (×3) on an Apple M4 (PyTorch MPS). The critic is only used in training.</p>
+  <div class="foot"><span>Resolv · Project Report</span><span class="dots"><span></span><span></span><span class="on"></span><span></span><span></span><span></span><span></span><span></span><span></span></span></div>
+</section>
+
+<!-- ═══════════ 4. VISUAL PROOF ═══════════ -->
+<section class="slide">
+  <div class="chrome"><span class="brand"><span class="mark"></span>Resolv</span><span class="chip">03 · Zoomed in</span></div>
+  <div class="kicker" style="margin-top:20px">Same pixels, ×5 zoom</div>
+  <h2>Where the scores disagree.</h2>
+  <p>Crops from Set5 after ×3 downscale → ×3 upscale. Pixel-exact, no smoothing.</p>
+
+  <div class="card pad" style="padding:24px">
+    <h3 style="margin-bottom:14px">baby · knitted hat</h3>
+    <div class="zoom-grid">
+      <figure><img src="img/baby_gt.png"><figcaption>Original<small>ground truth</small></figcaption></figure>
+      <figure><img src="img/baby_bicubic.png"><figcaption>Bicubic<small>32.58 dB · 0.852</small></figcaption></figure>
+      <figure><img src="img/baby_srcnn.png"><figcaption>SRCNN<small>33.70 dB · 0.803</small></figcaption></figure>
+      <figure class="win"><img src="img/baby_srgan.png"><figcaption>SRGAN<small>32.63 dB · 0.754</small></figcaption></figure>
+    </div>
+  </div>
+  <div class="card pad" style="padding:24px">
+    <h3 style="margin-bottom:14px">butterfly · wing veins</h3>
+    <div class="zoom-grid">
+      <figure><img src="img/butterfly_gt.png"><figcaption>Original<small>ground truth</small></figcaption></figure>
+      <figure><img src="img/butterfly_bicubic.png"><figcaption>Bicubic<small>22.72 dB · 1.280</small></figcaption></figure>
+      <figure class="win"><img src="img/butterfly_srcnn.png"><figcaption>SRCNN<small>26.07 dB · 1.112</small></figcaption></figure>
+      <figure><img src="img/butterfly_srgan.png"><figcaption>SRGAN<small>23.64 dB · 1.225</small></figcaption></figure>
+    </div>
+  </div>
+  <p class="note">Labels show PSNR ↑ · VGG19 distance ↓. Coral border = lowest perceptual error on that image.</p>
+  <div class="foot"><span>Resolv · Project Report</span><span class="dots"><span></span><span></span><span></span><span class="on"></span><span></span><span></span><span></span><span></span><span></span></span></div>
+</section>
+
+<!-- ═══════════ 5. BENCHMARK ═══════════ -->
+<section class="slide">
+  <div class="chrome"><span class="brand"><span class="mark"></span>Resolv</span><span class="chip">04 · Benchmark</span></div>
+  <div class="kicker" style="margin-top:20px">Set5 · ×3 upscaling</div>
+  <h2>The trade-off, in numbers.</h2>
+
+  <div class="card" style="padding:10px 22px">
+    <table>
+      <thead><tr><th>Model</th><th>Pixel accuracy (PSNR ↑)</th><th>Perceptual error (VGG19 ↓)</th></tr></thead>
+      <tbody>
+        <tr><td><b>Bicubic</b></td><td><span class="v">29.07 dB</span><span class="delta" style="color:var(--muted)">baseline</span></td><td><span class="v">1.100</span></td></tr>
+        <tr><td><b>SRCNN</b></td><td class="best"><span class="v">30.94 dB</span><span class="delta">+1.87</span><span class="best-pill">BEST</span></td><td><span class="v">0.988</span></td></tr>
+        <tr><td><b>SRGAN</b></td><td><span class="v">29.43 dB</span><span class="delta">+0.36</span></td><td class="best"><span class="v">0.981</span><span class="best-pill c">BEST</span></td></tr>
+      </tbody>
+    </table>
+  </div>
+
+  <div class="card pad">
+    <h3 style="margin-bottom:6px">Per image</h3>
+    <table style="font-size:18px">
+      <thead><tr><th>Image</th><th>Bicubic</th><th>SRCNN</th><th>SRGAN</th></tr></thead>
+      <tbody>
+        <tr><td><b>baby</b></td><td class="mono">32.58 · 0.852</td><td class="mono"><b>33.70</b> · 0.803</td><td class="mono">32.63 · <b class="coral">0.754</b></td></tr>
+        <tr><td><b>bird</b></td><td class="mono">31.25 · 1.256</td><td class="mono"><b>33.39</b> · <b class="coral">1.049</b></td><td class="mono">31.55 · 1.136</td></tr>
+        <tr><td><b>butterfly</b></td><td class="mono">22.72 · 1.280</td><td class="mono"><b>26.07</b> · <b class="coral">1.112</b></td><td class="mono">23.64 · 1.225</td></tr>
+        <tr><td><b>head</b></td><td class="mono">31.59 · 1.142</td><td class="mono"><b>32.18</b> · 1.031</td><td class="mono">31.62 · <b class="coral">0.879</b></td></tr>
+        <tr><td><b>woman</b></td><td class="mono">27.24 · 0.973</td><td class="mono"><b>29.38</b> · 0.946</td><td class="mono">27.72 · <b class="coral">0.910</b></td></tr>
+      </tbody>
+    </table>
+  </div>
+
+  <div class="row">
+    <div class="card pad grow"><p><b>SRCNN wins PSNR on all 5 images.</b> Strongest on hard edges (butterfly +3.35 dB).</p></div>
+    <div class="card pad grow"><p><b class="coral">SRGAN wins perception on 3 of 5</b>, the texture-heavy ones: wool, skin, hair (head −15%).</p></div>
+  </div>
+  <p class="note">PSNR on Y with a 3 px border crop. VGG19 distance = L1 on relu2_2 + conv5_4 features. Values: PSNR (dB) · VGG19.</p>
+  <div class="foot"><span>Resolv · Project Report</span><span class="dots"><span></span><span></span><span></span><span></span><span class="on"></span><span></span><span></span><span></span><span></span></span></div>
+</section>
+
+<!-- ═══════════ 6. INSIDE THE LAYERS ═══════════ -->
+<section class="slide">
+  <div class="chrome"><span class="brand"><span class="mark"></span>Resolv</span><span class="chip">05 · Inside the layers</span></div>
+  <div class="kicker" style="margin-top:20px">Real activations, not diagrams</div>
+  <h2>Opening the black box.</h2>
+  <p>The <b>How it works</b> tab runs your photo through every layer in the browser and shows the actual feature maps at each step.</p>
+  <div class="card img-card"><img src="../assets/real_photo_pipelines.png" alt="Pipelines"></div>
+  <div class="row">
+    <div class="card pad grow"><span class="pill">SRCNN</span><p style="margin-top:10px">conv1 finds edges → conv2 combines them → conv3 outputs <b>ΔY</b>: grey = keep, light/dark = sharpen.</p></div>
+    <div class="card pad grow"><span class="pill c">SRGAN</span><p style="margin-top:10px">Works at low-res, predicts 576 sub-pixel maps, <b>PixelShuffle</b> weaves them into the 3× grid.</p></div>
+  </div>
+  <div class="foot"><span>Resolv · Project Report</span><span class="dots"><span></span><span></span><span></span><span></span><span></span><span class="on"></span><span></span><span></span><span></span></span></div>
+</section>
+
+<!-- ═══════════ 7. ARCHITECTURES ═══════════ -->
+<section class="slide" style="gap:18px">
+  <div class="chrome"><span class="brand"><span class="mark"></span>Resolv</span><span class="chip">06 · Architectures</span></div>
+  <div class="kicker" style="margin-top:8px">Tensor blueprints</div>
+  <h2>Two networks, two strategies.</h2>
+  <div class="card img-card" style="padding:12px"><img src="../assets/srcnn_architecture.png" alt="SRCNN" style="max-height:340px;object-fit:contain"></div>
+  <div class="card img-card" style="padding:12px"><img src="../assets/srgan_architecture.png" alt="SRGAN" style="max-height:360px;object-fit:contain"></div>
+  <div class="row">
+    <div class="card pad grow" style="padding:18px 22px"><p style="font-size:19px"><b>SRCNN</b> upsamples first, then convolves at full size: 17×17 px receptive field.</p></div>
+    <div class="card pad grow" style="padding:18px 22px"><p style="font-size:19px"><b>SRGAN</b> convolves at low-res (9× cheaper per layer), upsamples last: 29×29 LR px.</p></div>
+  </div>
+  <div class="foot"><span>Resolv · Project Report</span><span class="dots"><span></span><span></span><span></span><span></span><span></span><span></span><span class="on"></span><span></span><span></span></span></div>
+</section>
+
+<!-- ═══════════ 8. SHIPPING ═══════════ -->
+<section class="slide">
+  <div class="chrome"><span class="brand"><span class="mark"></span>Resolv</span><span class="chip">07 · Shipping it</span></div>
+  <div class="kicker" style="margin-top:20px">PyTorch → ONNX → WebGPU</div>
+  <h2>From training script<br>to a free, private web app.</h2>
+  <div class="flow">
+    <div class="card step"><span class="ic">01</span><div><h3>Train in PyTorch on Apple M4</h3><p>SRCNN with MSE on Y. SRGAN in two stages: L1 warm-up, then VGG19 + RaGAN.</p></div><span class="pill">MPS</span></div>
+    <div class="arrow">↓</div>
+    <div class="card step"><span class="ic">02</span><div><h3>Export to ONNX (opset 17)</h3><p>Rewrote PReLU as ReLU ops and moved bicubic to JavaScript so the graph uses only 8 WebGPU-friendly ops.</p></div><span class="pill c">225 KB · 3.8 MB</span></div>
+    <div class="arrow">↓</div>
+    <div class="card step"><span class="ic">03</span><div><h3>Verify against PyTorch</h3><p>Max output difference after export: 3.6 × 10⁻⁷ (SRCNN) and 2.0 × 10⁻⁶ (SRGAN).</p></div><span class="pill k">≈ identical</span></div>
+    <div class="arrow">↓</div>
+    <div class="card step"><span class="ic">04</span><div><h3>Run in the browser</h3><p>onnxruntime-web on WebGPU (WASM fallback). Overlapping tiles keep memory flat with no seams.</p></div><span class="pill">0 servers</span></div>
+  </div>
+  <div class="card pad" style="background:var(--coral-soft);border-color:#f8c9ce">
+    <p><b>Photos never leave the device.</b> Hosted free on GitHub Pages and a Hugging Face Static Space.</p>
+  </div>
+  <div class="foot"><span>Resolv · Project Report</span><span class="dots"><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span class="on"></span><span></span></span></div>
+</section>
+
+<!-- ═══════════ 9. TAKEAWAYS + LINKS ═══════════ -->
+<section class="slide">
+  <div class="chrome"><span class="brand"><span class="mark"></span>Resolv</span><span class="chip">08 · Takeaways</span></div>
+  <div class="kicker" style="margin-top:20px">What this project showed me</div>
+  <h2>Better score ≠ better looking.</h2>
+  <div class="numbered">
+    <div class="card pad"><span class="num">1</span><div><h3>The loss function decides what "good" means</h3><p>MSE gave the best PSNR. VGG19 + adversarial loss gave the most realistic texture.</p></div></div>
+    <div class="card pad"><span class="num">2</span><div><h3>Small architecture choices matter</h3><p>Removing BatchNorm, residual scaling (×0.2) and PixelShuffle made GAN training stable on a laptop.</p></div></div>
+    <div class="card pad"><span class="num">3</span><div><h3>Deployment is part of the model</h3><p>Rewriting ops for WebGPU turned a training script into something anyone can try in a browser.</p></div></div>
+  </div>
+  <div class="links">
+    <div class="card link"><b>Try it live</b><span>suryavamshikusam.github.io/resolv</span></div>
+    <div class="card link"><b>Code &amp; docs</b><span>github.com/suryavamshikusam/resolv</span></div>
+    <div class="card link"><b>Hugging Face</b><span>hf.co/spaces/suryavamshikusam/resolv</span></div>
+  </div>
+  <div class="tags">
+    <span class="pill">PyTorch</span><span class="pill">SRCNN</span><span class="pill">SRGAN</span><span class="pill">VGG19</span><span class="pill">ONNX</span><span class="pill">WebGPU</span><span class="pill c">Computer Vision</span>
+  </div>
+  <div class="foot"><span>Surya Vamshi Kusam</span><span class="dots"><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span class="on"></span></span></div>
+</section>
+
+</body>
+</html>
+
