@@ -6,6 +6,7 @@
   <meta name="color-scheme" content="light">
   <title>Resolv</title>
   <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Ccircle cx='16' cy='16' r='14' fill='%23f65b66'/%3E%3Ccircle cx='16' cy='16' r='6' fill='none' stroke='%23fff' stroke-width='3'/%3E%3C/svg%3E">
+  <script src="https://cdn.jsdelivr.net/npm/onnxruntime-web@1.21.0/dist/ort.min.js"></script>
   <style>
     :root {
       --bg: #f5f5f7;
@@ -185,7 +186,6 @@
       gap: 12px;
     }
 
-    /* Image Stage Card */
     .stage-shell {
       position: relative;
       min-height: 0;
@@ -236,7 +236,6 @@
       will-change: transform;
     }
     .layer.before {
-      /* Clip in full stage coordinates so the split line matches --split exactly */
       inset: 0;
       padding: 16px;
       clip-path: inset(0 calc(100% - var(--split)) 0 0);
@@ -246,7 +245,6 @@
     .surface { position: absolute; inset: 0; z-index: 2; cursor: grab; }
     .stage.dragging .surface { cursor: grabbing; }
 
-    /* Clean Non-Competing Corner Labels on the Photo */
     .corner-pill {
       position: absolute; top: 12px; z-index: 6;
       display: inline-flex; align-items: center; gap: 6px;
@@ -263,7 +261,6 @@
     .corner-pill .sub { font: 500 11px var(--mono); color: var(--muted); }
     .corner-pill.right .dot { width: 7px; height: 7px; border-radius: 50%; background: var(--coral); }
 
-    /* Clean Apple-Style Draggable Split Line & Handle */
     .divider {
       position: absolute; top: 0; bottom: 0; left: var(--split); width: 0; z-index: 8; outline: none;
     }
@@ -291,7 +288,6 @@
     }
     .grip svg { width: 16px; height: 16px; color: var(--ink); }
 
-    /* Floating Glass Zoom Dock */
     .zoombar {
       position: absolute; left: 50%; bottom: 12px; transform: translateX(-50%); z-index: 9;
       display: flex; align-items: center; gap: 2px; padding: 3px 5px; border-radius: 999px;
@@ -380,7 +376,6 @@
     }
     .res-tag { font: 500 11px var(--mono); color: var(--ink-2); text-transform: none; letter-spacing: 0; }
 
-    /* Preset Sample Chips */
     .preset-row {
       display: flex; flex-wrap: wrap; gap: 5px;
     }
@@ -393,7 +388,6 @@
     .preset-chip:hover { background: #eaeaee; }
     .preset-chip.on { background: var(--ink); color: #fff; }
 
-    /* Clean Radio Model List (Single source of truth for After model) */
     .model-list { display: flex; flex-direction: column; gap: 7px; }
     .mcard {
       position: relative;
@@ -434,11 +428,9 @@
       font: 500 11px var(--mono); color: var(--muted);
     }
 
-    /* Left Baseline Segmented Picker */
     .seg-full { width: 100%; display: grid; grid-template-columns: repeat(3, 1fr); }
     .seg-full button { padding: 5px 6px; font-size: 12px; text-align: center; }
 
-    /* Big Primary Upload Photo CTA in Inspector */
     .upload-cta {
       width: 100%;
       min-height: 54px;
@@ -497,7 +489,6 @@
     .how-summary { font-size: 12.5px; color: var(--muted); max-width: 640px; }
     .how-controls { display: flex; align-items: center; gap: 6px; }
 
-    /* Top Full-Width Card: Live Spotlight + Step Explanation + Filmstrip */
     .live-stage-card {
       flex: none;
       background: var(--surface);
@@ -581,7 +572,6 @@
     .spot-sub-out { aspect-ratio: 1 / 1; border-radius: 8px; overflow: hidden; border: 2px solid var(--coral); }
     .spot-sub-out img { width: 100%; height: 100%; object-fit: cover; display: block; }
 
-    /* Compact Connected Step Filmstrip at Bottom of Live Stage */
     .filmstrip {
       flex: none;
       display: flex; align-items: center; gap: 4px;
@@ -607,7 +597,6 @@
     .farrow { flex: none; color: #b8b8c2; font-size: 11px; user-select: none; }
     .farrow.done { color: var(--coral); }
 
-    /* Step Explanation Panel (Right of Spotlight) */
     .step-explain-card {
       display: flex;
       flex-direction: column;
@@ -628,7 +617,6 @@
     .step-explain-card h2 { margin: 0 0 8px; font-size: 19px; font-weight: 650; letter-spacing: -.015em; }
     .step-explain-card p { margin: 0; color: var(--ink-2); font-size: 13.5px; line-height: 1.55; }
 
-    /* Bottom Full-Width Reference Card: Blueprint / Layer Table / Set5 Scores */
     .ref-card {
       flex: none;
       background: var(--surface); border: 1px solid var(--line); border-radius: 14px;
@@ -689,7 +677,7 @@
     </div>
 
     <div class="topbar-actions">
-      <span class="device-chip" id="device"><i aria-hidden="true"></i><span>M4 · MPS</span></span>
+      <span class="device-chip" id="device"><i aria-hidden="true"></i><span>Loading ONNX…</span></span>
       <input type="file" id="fileInput" accept="image/*" hidden>
     </div>
   </header>
@@ -697,7 +685,6 @@
   <main class="app-body">
     <!-- ═════════════ TAB 1: COMPARE STUDIO (100% Viewport-Fitted) ═════════════ -->
     <section id="view-studio" class="studio-view" aria-label="Image Comparison Studio">
-      <!-- Left: Full Uncropped Split-Screen Stage -->
       <div class="stage-shell">
         <div class="stage" id="stage" data-empty="true" data-ready="false">
           <div class="layer after"><img id="imgAfter" alt="Upscaled result"></div>
@@ -737,7 +724,7 @@
           <div class="empty" id="empty">
             <div class="empty-box">
               <h2>Drop any photo here</h2>
-              <p>or paste with ⌘V to compare 3× super-resolution side by side.</p>
+              <p>or paste with ⌘V to compare 3× super-resolution directly in your browser.</p>
               <button type="button" class="btn btn-dark" id="btnUploadEmpty">Choose photo</button>
             </div>
           </div>
@@ -804,7 +791,7 @@
             </svg>
             <span class="upload-cta-text">
               <span class="upload-cta-title">Upload Photo</span>
-              <span class="upload-cta-sub">Drop image or paste ⌘V · 3× upscale</span>
+              <span class="upload-cta-sub">Drop image or paste ⌘V · 100% private</span>
             </span>
           </button>
         </div>
@@ -816,7 +803,7 @@
       </aside>
     </section>
 
-    <!-- ═════════════ TAB 2: HOW IT WORKS (100% Viewport-Fitted) ═════════════ -->
+    <!-- ═════════════ TAB 2: HOW IT WORKS ═════════════ -->
     <section id="view-how" class="how-view" aria-label="How it works" hidden>
       <div class="how-bar">
         <div class="how-bar-left">
@@ -834,7 +821,6 @@
         </div>
       </div>
 
-      <!-- Full-Width Live Activation Stage + Step Explanation + Filmstrip -->
       <div class="live-stage-card">
         <div class="live-main">
           <div class="spotlight-box" id="spotlightBox">
@@ -853,7 +839,6 @@
         <div class="filmstrip" id="filmstrip" aria-label="Pipeline steps"></div>
       </div>
 
-      <!-- Below: Full-Width Neat Reference Card (3D Blueprint / Layer Table / Set5 Scores) -->
       <div class="ref-card">
         <div class="ref-head">
           <div class="seg" id="refTabs" role="tablist" aria-label="Architecture details">
@@ -875,14 +860,367 @@
   const $$ = (s, r = document) => [...r.querySelectorAll(s)];
   const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
   const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+  const nextTick = () => new Promise((r) => setTimeout(r, 0));
+
+  const SAMPLES = ['baby', 'bird', 'butterfly', 'head', 'woman'];
   const NAMES = { original: 'Original', bicubic: 'Bicubic', srcnn: 'SRCNN', srgan: 'SRGAN' };
+  const SCALE = 3;
 
   const S = {
-    info: null, job: null, left: 'bicubic', right: 'srgan',
+    job: null, jobSeq: 0, blobUrls: [],
+    left: 'bicubic', right: 'srgan',
     zoom: 1, px: 0, py: 0, split: 50,
     source: { type: 'sample', name: 'butterfly' }, busy: false,
-    tab: 'studio', how: 'srcnn', refTab: 'blueprint', pipe: null, pipeJob: null,
+    tab: 'studio', how: 'srcnn', refTab: 'blueprint', pipe: null, pipeSeq: -1,
   };
+
+  /* ═══════════════════════════════════════════════════════════════════════
+     CLIENT-SIDE ONNX RUNTIME ENGINE + EXACT BICUBIC & YCbCr TENSOR MATH
+     ═══════════════════════════════════════════════════════════════════════ */
+  const Engine = {
+    ready: null,
+    srcnn: null,
+    srgan: null,
+    provider: 'wasm',
+
+    init() {
+      if (this.ready) return this.ready;
+      this.ready = (async () => {
+        if (typeof ort === 'undefined') throw new Error('ONNX Runtime Web failed to load from CDN.');
+        ort.env.wasm.wasmPaths = 'https://cdn.jsdelivr.net/npm/onnxruntime-web@1.21.0/dist/';
+        ort.env.wasm.numThreads = self.crossOriginIsolated ? Math.min(4, navigator.hardwareConcurrency || 2) : 1;
+        ort.env.wasm.proxy = false;
+
+        if ('gpu' in navigator) {
+          try {
+            const adapter = await navigator.gpu.requestAdapter();
+            if (adapter) {
+              const s1 = await ort.InferenceSession.create('./models/srcnn_x3.onnx', { executionProviders: ['webgpu'] });
+              const t1 = new ort.Tensor('float32', new Float32Array(64).fill(0.5), [1, 1, 8, 8]);
+              const r1 = await s1.run({ y_bic: t1 }, ['out']);
+              const d1 = r1.out.getData ? await r1.out.getData() : r1.out.data;
+              const ok1 = Number.isFinite(d1[0]) && Math.abs(d1[0] - 0.5) < 0.25;
+              t1.dispose?.(); r1.out.dispose?.();
+              if (ok1) {
+                const s2 = await ort.InferenceSession.create('./models/srgan_x3.onnx', { executionProviders: ['webgpu'] });
+                const t2 = new ort.Tensor('float32', new Float32Array(192).fill(0.5), [1, 3, 8, 8]);
+                const r2 = await s2.run({ lr_rgb: t2 }, ['detail']);
+                const d2 = r2.detail.getData ? await r2.detail.getData() : r2.detail.data;
+                const ok2 = Number.isFinite(d2[0]);
+                t2.dispose?.(); r2.detail.dispose?.();
+                if (ok2) {
+                  this.srcnn = s1; this.srgan = s2; this.provider = 'webgpu';
+                  $('#device span').textContent = 'WebGPU · Browser';
+                  return;
+                }
+              }
+            }
+          } catch (err) {
+            console.warn('WebGPU fallback to WASM:', err);
+          }
+        }
+
+        const [s1, s2] = await Promise.all([
+          ort.InferenceSession.create('./models/srcnn_x3.onnx', { executionProviders: ['wasm'] }),
+          ort.InferenceSession.create('./models/srgan_x3.onnx', { executionProviders: ['wasm'] }),
+        ]);
+        this.srcnn = s1; this.srgan = s2; this.provider = 'wasm';
+        $('#device span').textContent = 'WASM SIMD · Browser';
+      })();
+      return this.ready;
+    },
+  };
+
+  async function tensorData(t) {
+    return t.getData ? await t.getData() : t.data;
+  }
+
+  /* Decode File / Sample URL into { canvas, w, h, rgba, chw } with EXIF orientation & max-side cap */
+  async function decodeLR(source, maxSide) {
+    let bitmap;
+    if (source.type === 'sample') {
+      const resp = await fetch(`./data/set5_val/${encodeURIComponent(source.name)}.png`);
+      if (!resp.ok) throw new Error(`Sample "${source.name}" not found.`);
+      const blob = await resp.blob();
+      bitmap = await createImageBitmap(blob, { imageOrientation: 'from-image' });
+    } else {
+      bitmap = await createImageBitmap(source.file, { imageOrientation: 'from-image' });
+    }
+
+    let w = bitmap.width, h = bitmap.height;
+    if (Math.max(w, h) > maxSide) {
+      const r = maxSide / Math.max(w, h);
+      w = Math.max(16, Math.round(w * r));
+      h = Math.max(16, Math.round(h * r));
+    }
+
+    const c = document.createElement('canvas');
+    c.width = w; c.height = h;
+    const ctx = c.getContext('2d', { willReadFrequently: true });
+    ctx.imageSmoothingEnabled = true;
+    ctx.imageSmoothingQuality = 'high';
+    ctx.drawImage(bitmap, 0, 0, w, h);
+    bitmap.close?.();
+
+    const rgba = ctx.getImageData(0, 0, w, h).data;
+    const hw = w * h;
+    const chw = new Float32Array(3 * hw);
+    for (let i = 0; i < hw; i++) {
+      chw[i] = rgba[i * 4] / 255;
+      chw[hw + i] = rgba[i * 4 + 1] / 255;
+      chw[2 * hw + i] = rgba[i * 4 + 2] / 255;
+    }
+    return { canvas: c, w, h, chw };
+  }
+
+  /* Exact 3x Catmull-Rom (a=-0.75, align_corners=false) Separable Bicubic Upsampler on CHW [3, h, w] */
+  function bicubic3xCHW(src, w, h) {
+    const W = w * 3, H = h * 3;
+    const tmp = new Float32Array(3 * h * W);
+    const out = new Float32Array(3 * H * W);
+    const c0 = -1 / 18, c1 = 10 / 27, c2 = 43 / 54, c3 = -1 / 9;
+    const clampIdx = (i, n) => (i < 0 ? 0 : i >= n ? n - 1 : i);
+
+    // Horizontal pass: w -> 3w
+    for (let ch = 0; ch < 3; ch++) {
+      const sBase = ch * h * w, tBase = ch * h * W;
+      for (let y = 0; y < h; y++) {
+        const sRow = sBase + y * w, tRow = tBase + y * W;
+        for (let x = 0; x < w; x++) {
+          const p_2 = src[sRow + clampIdx(x - 2, w)];
+          const p_1 = src[sRow + clampIdx(x - 1, w)];
+          const p0  = src[sRow + x];
+          const p1  = src[sRow + clampIdx(x + 1, w)];
+          const p2  = src[sRow + clampIdx(x + 2, w)];
+          const ox = tRow + x * 3;
+          tmp[ox]     = c0 * p_2 + c1 * p_1 + c2 * p0 + c3 * p1;
+          tmp[ox + 1] = p0;
+          tmp[ox + 2] = c3 * p_1 + c2 * p0 + c1 * p1 + c0 * p2;
+        }
+      }
+    }
+
+    // Vertical pass: h -> 3h
+    for (let ch = 0; ch < 3; ch++) {
+      const tBase = ch * h * W, oBase = ch * H * W;
+      for (let y = 0; y < h; y++) {
+        const r_2 = tBase + clampIdx(y - 2, h) * W;
+        const r_1 = tBase + clampIdx(y - 1, h) * W;
+        const r0  = tBase + y * W;
+        const r1  = tBase + clampIdx(y + 1, h) * W;
+        const r2  = tBase + clampIdx(y + 2, h) * W;
+        const oy0 = oBase + (y * 3) * W;
+        const oy1 = oy0 + W;
+        const oy2 = oy1 + W;
+        for (let x = 0; x < W; x++) {
+          const v_2 = tmp[r_2 + x], v_1 = tmp[r_1 + x], v0 = tmp[r0 + x], v1 = tmp[r1 + x], v2 = tmp[r2 + x];
+          out[oy0 + x] = c0 * v_2 + c1 * v_1 + c2 * v0 + c3 * v1;
+          out[oy1 + x] = v0;
+          out[oy2 + x] = c3 * v_1 + c2 * v0 + c1 * v1 + c0 * v2;
+        }
+      }
+    }
+    return out;
+  }
+
+  /* Nearest-neighbour 3x CHW */
+  function nearest3xCHW(src, w, h) {
+    const W = w * 3, H = h * 3;
+    const out = new Float32Array(3 * H * W);
+    for (let ch = 0; ch < 3; ch++) {
+      const sBase = ch * h * w, oBase = ch * H * W;
+      for (let y = 0; y < h; y++) {
+        for (let x = 0; x < w; x++) {
+          const v = src[sBase + y * w + x];
+          const oy = oBase + (y * 3) * W + x * 3;
+          out[oy] = out[oy + 1] = out[oy + 2] = v;
+          out[oy + W] = out[oy + W + 1] = out[oy + W + 2] = v;
+          out[oy + 2 * W] = out[oy + 2 * W + 1] = out[oy + 2 * W + 2] = v;
+        }
+      }
+    }
+    return out;
+  }
+
+  /* Full-range JFIF RGB <-> YCbCr matching PIL Image.convert("YCbCr") */
+  function chwToYCbCr(chw, W, H) {
+    const N = W * H;
+    const y = new Float32Array(N), cb = new Float32Array(N), cr = new Float32Array(N);
+    const half = 128 / 255;
+    for (let i = 0; i < N; i++) {
+      const r = Math.min(1, Math.max(0, chw[i]));
+      const g = Math.min(1, Math.max(0, chw[N + i]));
+      const b = Math.min(1, Math.max(0, chw[2 * N + i]));
+      y[i]  =  0.299 * r + 0.587 * g + 0.114 * b;
+      cb[i] = -0.168736 * r - 0.331264 * g + 0.5 * b + half;
+      cr[i] =  0.5 * r - 0.418688 * g - 0.081312 * b + half;
+    }
+    return { y, cb, cr };
+  }
+
+  function ycbcrToCHW(y, cb, cr, W, H) {
+    const N = W * H;
+    const out = new Float32Array(3 * N);
+    const half = 128 / 255;
+    for (let i = 0; i < N; i++) {
+      const yv = y[i], cbv = cb[i] - half, crv = cr[i] - half;
+      out[i]         = Math.min(1, Math.max(0, yv + 1.402 * crv));
+      out[N + i]     = Math.min(1, Math.max(0, yv - 0.344136 * cbv - 0.714136 * crv));
+      out[2 * N + i] = Math.min(1, Math.max(0, yv + 1.772 * cbv));
+    }
+    return out;
+  }
+
+  async function chwToBlobUrl(chw, W, H, track = true) {
+    const c = document.createElement('canvas');
+    c.width = W; c.height = H;
+    const ctx = c.getContext('2d');
+    const imgData = ctx.createImageData(W, H);
+    const d = imgData.data, N = W * H;
+    for (let i = 0; i < N; i++) {
+      d[i * 4]     = Math.min(255, Math.max(0, Math.round(chw[i] * 255)));
+      d[i * 4 + 1] = Math.min(255, Math.max(0, Math.round(chw[N + i] * 255)));
+      d[i * 4 + 2] = Math.min(255, Math.max(0, Math.round(chw[2 * N + i] * 255)));
+      d[i * 4 + 3] = 255;
+    }
+    ctx.putImageData(imgData, 0, 0);
+    const blob = await new Promise((res) => c.toBlob(res, 'image/png'));
+    const url = URL.createObjectURL(blob);
+    if (track) S.blobUrls.push(url);
+    return url;
+  }
+
+  function grayToDataUrl(arr, W, H, symmetric = false) {
+    const N = W * H;
+    let lo = 0, hi = 1, m = 1e-6;
+    if (symmetric) {
+      const abs = new Float32Array(N);
+      for (let i = 0; i < N; i++) abs[i] = Math.abs(arr[i]);
+      abs.sort();
+      m = Math.max(abs[Math.min(N - 1, Math.floor(N * 0.995))], 1e-6);
+    } else {
+      const sorted = Float32Array.from(arr);
+      sorted.sort();
+      lo = sorted[Math.floor(N * 0.01)];
+      hi = sorted[Math.min(N - 1, Math.floor(N * 0.99))];
+    }
+    const c = document.createElement('canvas');
+    c.width = W; c.height = H;
+    const ctx = c.getContext('2d');
+    const imgData = ctx.createImageData(W, H);
+    const d = imgData.data;
+    const denom = Math.max(hi - lo, 1e-6);
+    for (let i = 0; i < N; i++) {
+      const v = symmetric ? (0.5 + arr[i] / (2 * m)) : ((arr[i] - lo) / denom);
+      const g = Math.min(255, Math.max(0, Math.round(v * 255)));
+      d[i * 4] = d[i * 4 + 1] = d[i * 4 + 2] = g;
+      d[i * 4 + 3] = 255;
+    }
+    ctx.putImageData(imgData, 0, 0);
+    return c.toDataURL('image/png');
+  }
+
+  function chwToDataUrl(chw, W, H) {
+    const c = document.createElement('canvas');
+    c.width = W; c.height = H;
+    const ctx = c.getContext('2d');
+    const imgData = ctx.createImageData(W, H);
+    const d = imgData.data, N = W * H;
+    for (let i = 0; i < N; i++) {
+      d[i * 4]     = Math.min(255, Math.max(0, Math.round(chw[i] * 255)));
+      d[i * 4 + 1] = Math.min(255, Math.max(0, Math.round(chw[N + i] * 255)));
+      d[i * 4 + 2] = Math.min(255, Math.max(0, Math.round(chw[2 * N + i] * 255)));
+      d[i * 4 + 3] = 255;
+    }
+    ctx.putImageData(imgData, 0, 0);
+    return c.toDataURL('image/png');
+  }
+
+  /* Tiled SRCNN on HR Y channel */
+  async function runSRCNNTiled(yBic, W, H, onProgress) {
+    const tile = 512, pad = 16;
+    const out = new Float32Array(W * H);
+    const rows = Math.ceil(H / tile), cols = Math.ceil(W / tile), total = rows * cols;
+    let idx = 0;
+
+    for (let y = 0; y < H; y += tile) {
+      for (let x = 0; x < W; x += tile) {
+        idx++;
+        if (total > 1 && onProgress) onProgress(`Upscaling 3× · SRCNN (${idx}/${total})…`);
+        const y0 = Math.max(0, y - pad), y1 = Math.min(H, y + tile + pad);
+        const x0 = Math.max(0, x - pad), x1 = Math.min(W, x + tile + pad);
+        const pw = x1 - x0, ph = y1 - y0;
+
+        const patch = new Float32Array(pw * ph);
+        for (let py = 0; py < ph; py++) {
+          patch.set(yBic.subarray((y0 + py) * W + x0, (y0 + py) * W + x1), py * pw);
+        }
+
+        const inp = new ort.Tensor('float32', patch, [1, 1, ph, pw]);
+        const res = await Engine.srcnn.run({ y_bic: inp }, ['out']);
+        const rData = await tensorData(res.out);
+
+        const th = Math.min(tile, H - y), tw = Math.min(tile, W - x);
+        const oy = y - y0, ox = x - x0;
+        for (let r = 0; r < th; r++) {
+          const srcOff = (oy + r) * pw + ox;
+          out.set(rData.subarray(srcOff, srcOff + tw), (y + r) * W + x);
+        }
+        inp.dispose?.(); res.out.dispose?.();
+        await nextTick();
+      }
+    }
+    return out;
+  }
+
+  /* Tiled SRGAN on LR RGB CHW + Bicubic Base CHW */
+  async function runSRGANTiled(lrChw, baseChw, w, h, onProgress) {
+    const tile = Engine.provider === 'webgpu' ? 224 : 144, pad = 20;
+    const W = w * 3, H = h * 3;
+    const out = Float32Array.from(baseChw);
+    const rows = Math.ceil(h / tile), cols = Math.ceil(w / tile), total = rows * cols;
+    let idx = 0;
+
+    for (let y = 0; y < h; y += tile) {
+      for (let x = 0; x < w; x += tile) {
+        idx++;
+        if (onProgress) onProgress(total > 1 ? `Upscaling 3× · SRGAN (${idx}/${total})…` : 'Upscaling 3× · SRGAN…');
+        const y0 = Math.max(0, y - pad), y1 = Math.min(h, y + tile + pad);
+        const x0 = Math.max(0, x - pad), x1 = Math.min(w, x + tile + pad);
+        const pw = x1 - x0, ph = y1 - y0;
+
+        const patch = new Float32Array(3 * ph * pw);
+        for (let c = 0; c < 3; c++) {
+          const sBase = c * h * w, dBase = c * ph * pw;
+          for (let py = 0; py < ph; py++) {
+            patch.set(lrChw.subarray(sBase + (y0 + py) * w + x0, sBase + (y0 + py) * w + x1), dBase + py * pw);
+          }
+        }
+
+        const inp = new ort.Tensor('float32', patch, [1, 3, ph, pw]);
+        const res = await Engine.srgan.run({ lr_rgb: inp }, ['detail']);
+        const det = await tensorData(res.detail);
+
+        const th = Math.min(tile, h - y), tw = Math.min(tile, w - x);
+        const oy = (y - y0) * 3, ox = (x - x0) * 3;
+        const PW = pw * 3, PH = ph * 3;
+        for (let c = 0; c < 3; c++) {
+          const detBase = c * PH * PW, outBase = c * H * W;
+          for (let r = 0; r < th * 3; r++) {
+            const dRow = detBase + (oy + r) * PW + ox;
+            const oRow = outBase + (y * 3 + r) * W + x * 3;
+            for (let k = 0; k < tw * 3; k++) {
+              const v = out[oRow + k] + det[dRow + k];
+              out[oRow + k] = v < 0 ? 0 : v > 1 ? 1 : v;
+            }
+          }
+        }
+        inp.dispose?.(); res.detail.dispose?.();
+        await nextTick();
+      }
+    }
+    return out;
+  }
 
   /* ───────────── Segmented Control Helper ───────────── */
   function Seg(el, onSelect) {
@@ -963,7 +1301,6 @@
     stage.style.setProperty('--px', S.px + 'px');
     stage.style.setProperty('--py', S.py + 'px');
 
-    /* Intuitive zoom label: Fit at 1.0x, then 1.5x, 2.0x, 4.0x... */
     zRead.textContent = S.zoom <= 1.01 ? 'Fit' : (S.zoom < 10 ? S.zoom.toFixed(1) + '×' : Math.round(S.zoom) + '×');
     stage.classList.toggle('crisp', S.zoom * m.fit >= 1.2);
   }
@@ -1063,7 +1400,7 @@
   });
 
   /* ───────────── Studio Model Sync ───────────── */
-  const fmtMs = (ms) => (ms < 1000 ? Math.round(ms) + ' ms' : (ms / 1000).toFixed(1) + ' s');
+  const fmtMs = (ms) => (ms < 1000 ? Math.max(1, Math.round(ms)) + ' ms' : (ms / 1000).toFixed(1) + ' s');
   function metaText(m) {
     const r = S.job?.results[m];
     if (!r) return '';
@@ -1072,7 +1409,7 @@
   }
 
   async function setImage(el, url) {
-    if (el.dataset.src === url) return;
+    if (!url || el.dataset.src === url) return;
     const im = new Image();
     im.src = url;
     try { await im.decode(); } catch { /* ignore */ }
@@ -1101,7 +1438,7 @@
     });
 
     const dl = $('#btnDownload');
-    if (S.job) {
+    if (S.job && S.job.results[S.right]) {
       dl.hidden = false;
       dl.href = S.job.results[S.right].url;
       dl.download = `${(S.job.source || 'photo').replace(/\.[^.]+$/, '')}_${S.right}_x3.png`;
@@ -1110,10 +1447,9 @@
 
   async function showSides() {
     if (!S.job) return;
-    await Promise.all([
-      setImage(imgB, S.job.results[S.left].url),
-      setImage(imgA, S.job.results[S.right].url),
-    ]);
+    const lUrl = S.job.results[S.left]?.url, rUrl = S.job.results[S.right]?.url;
+    if (!lUrl || !rUrl) return;
+    await Promise.all([setImage(imgB, lUrl), setImage(imgA, rUrl)]);
     syncUI();
     applyView();
   }
@@ -1129,37 +1465,78 @@
   async function runJob() {
     if (S.busy) return;
     S.busy = true;
-    setBusy(true, 'Upscaling 3× on Apple Silicon…');
-    try {
-      const qs = new URLSearchParams();
-      let body;
-      if (S.source.type === 'sample') qs.set('sample', S.source.name);
-      else body = S.source.file;
-      const url = '/api/upscale' + (qs.toString() ? '?' + qs : '');
-      const resp = await fetch(url, { method: 'POST', body, headers: { 'Content-Type': 'application/octet-stream' } });
-      const data = await resp.json();
-      if (!resp.ok) throw new Error(data.error || 'Upscale failed.');
+    const oldUrls = S.blobUrls;
+    S.blobUrls = [];
+    setBusy(true, 'Loading ONNX models…');
 
-      data.source = S.source.type === 'sample' ? S.source.name + '.png' : S.source.file.name;
-      S.job = data;
+    try {
+      await Engine.init();
+      const maxSide = Engine.provider === 'webgpu' ? 640 : 512;
+      setBusy(true, 'Preparing image…');
+      const lr = await decodeLR(S.source, maxSide);
+      const { w, h, chw } = lr;
+      const W = w * SCALE, H = h * SCALE;
+
+      // 1. Original (Nearest 3x) + Exact Catmull-Rom Bicubic 3x
+      const nearChw = nearest3xCHW(chw, w, h);
+      const tBic0 = performance.now();
+      const bicChw = bicubic3xCHW(chw, w, h);
+      const bicMs = performance.now() - tBic0;
+      const { y: yBic, cb, cr } = chwToYCbCr(bicChw, W, H);
+
+      const [origUrl, bicUrl] = await Promise.all([
+        chwToBlobUrl(nearChw, W, H),
+        chwToBlobUrl(bicChw, W, H),
+      ]);
+
+      // 2. SRCNN (Tiled ONNX on Y channel)
+      setBusy(true, 'Upscaling 3× · SRCNN…');
+      await nextTick();
+      const tSrcnn0 = performance.now();
+      const ySrcnn = await runSRCNNTiled(yBic, W, H, (txt) => setBusy(true, txt));
+      const srcnnMs = performance.now() - tSrcnn0;
+      const srcnnChw = ycbcrToCHW(ySrcnn, cb, cr, W, H);
+      const srcnnUrl = await chwToBlobUrl(srcnnChw, W, H);
+
+      // 3. SRGAN (Tiled ONNX on RGB + Bicubic Skip)
+      setBusy(true, 'Upscaling 3× · SRGAN…');
+      await nextTick();
+      const tSrgan0 = performance.now();
+      const srganChw = await runSRGANTiled(chw, bicChw, w, h, (txt) => setBusy(true, txt));
+      const srganMs = performance.now() - tSrgan0;
+      const srganUrl = await chwToBlobUrl(srganChw, W, H);
+
+      const seq = ++S.jobSeq;
+      S.job = {
+        seq,
+        lrCanvas: lr.canvas,
+        source: S.source.type === 'sample' ? S.source.name + '.png' : S.source.file.name,
+        inputSize: [w, h],
+        outputSize: [W, H],
+        results: {
+          original: { url: origUrl, ms: 0 },
+          bicubic: { url: bicUrl, ms: bicMs },
+          srcnn: { url: srcnnUrl, ms: srcnnMs },
+          srgan: { url: srganUrl, ms: srganMs },
+        },
+      };
       S.pipe = null;
-      if (!data.results[S.right]) S.right = 'bicubic';
-      if (S.left === S.right) S.left = 'original';
 
       resetView();
       await showSides();
+      oldUrls.forEach((u) => URL.revokeObjectURL(u));
+
       stage.dataset.empty = 'false';
       stage.dataset.ready = 'true';
       setSplit(100);
       setTimeout(() => animateSplit(100, 50, 900), 80);
 
-      const [iw, ih] = data.inputSize, [ow, oh] = data.outputSize;
-      $('#resBadge').textContent = `${iw}×${ih} → ${ow}×${oh}`;
-
+      $('#resBadge').textContent = `${w}×${h} → ${W}×${H}`;
       $$('#sampleChips .preset-chip').forEach((c) => c.classList.toggle('on', S.source.type === 'sample' && c.dataset.name === S.source.name));
       if (S.tab === 'how') loadPipeline();
     } catch (err) {
-      toast(err.message);
+      console.error(err);
+      toast(err.message || 'Upscaling failed.');
       if (!S.job) stage.dataset.empty = 'true';
     } finally {
       setBusy(false);
@@ -1191,7 +1568,145 @@
     if (f) useFile(f);
   });
 
-  /* ───────────── Tab 2: How It Works (Single-Screen Live Stage) ───────────── */
+  /* ═══════════════════════════════════════════════════════════════════════
+     TAB 2: CLIENT-SIDE REAL INTERMEDIATE ACTIVATION EXTRACTOR
+     ═══════════════════════════════════════════════════════════════════════ */
+  function topVarianceChannels(feat, C, H, W, k = 4) {
+    const N = H * W;
+    const vars = [];
+    for (let c = 0; c < C; c++) {
+      const off = c * N;
+      let sum = 0;
+      for (let i = 0; i < N; i++) sum += feat[off + i];
+      const mean = sum / N;
+      let v = 0;
+      for (let i = 0; i < N; i++) { const d = feat[off + i] - mean; v += d * d; }
+      vars.push([c, v / N]);
+    }
+    vars.sort((a, b) => b[1] - a[1]);
+    return vars.slice(0, k).map((x) => x[0]);
+  }
+
+  async function buildPipelineClient(lrCanvas) {
+    const maxP = 144;
+    let w = lrCanvas.width, h = lrCanvas.height;
+    if (Math.max(w, h) > maxP) {
+      const r = maxP / Math.max(w, h);
+      w = Math.max(12, Math.round(w * r));
+      h = Math.max(12, Math.round(h * r));
+    }
+    const c = document.createElement('canvas');
+    c.width = w; c.height = h;
+    const ctx = c.getContext('2d', { willReadFrequently: true });
+    ctx.drawImage(lrCanvas, 0, 0, w, h);
+    const rgba = ctx.getImageData(0, 0, w, h).data;
+    const hw = w * h;
+    const lrChw = new Float32Array(3 * hw);
+    for (let i = 0; i < hw; i++) {
+      lrChw[i] = rgba[i * 4] / 255;
+      lrChw[hw + i] = rgba[i * 4 + 1] / 255;
+      lrChw[2 * hw + i] = rgba[i * 4 + 2] / 255;
+    }
+
+    const W = w * 3, H = h * 3, HW = W * H;
+    const lrUrl = c.toDataURL('image/png');
+    const nearUrl = chwToDataUrl(nearest3xCHW(lrChw, w, h), W, H);
+    const bicChw = bicubic3xCHW(lrChw, w, h);
+    const bicUrl = chwToDataUrl(bicChw, W, H);
+
+    const tile = (src, label = '', px = false) => ({ src, label, px });
+    const stg = (id, title, op, shape, layout, tiles, params = '') => ({ id, title, op, shape, layout, tiles, params });
+
+    const bicubicStages = [
+      stg('input', 'Low-res input', 'Your photo, shrunk to the size the models see.', `${w}×${h}×3`, 'single', [tile(lrUrl, '', true)]),
+      stg('nearest', 'Naive enlarge', 'Copy every pixel into a 3×3 block. Blocky, and no new information.', `${W}×${H}×3`, 'single', [tile(nearUrl, '', true)]),
+      stg('bicubic', 'Cubic interpolation', 'Each new pixel is a weighted blend of the 4×4 closest source pixels (16 fixed weights). Smooth, but it can only average, never invent detail.', `${W}×${H}×3`, 'single', [tile(bicUrl)], '0 params'),
+    ];
+
+    await nextTick();
+    // SRCNN live intermediate activations
+    const { y: yBic, cb, cr } = chwToYCbCr(bicChw, W, H);
+    const tY = new ort.Tensor('float32', yBic, [1, 1, H, W]);
+    const rS = await Engine.srcnn.run({ y_bic: tY }, ['out', 'a1', 'a2', 'res']);
+    const [sOut, sA1, sA2, sRes] = await Promise.all([
+      tensorData(rS.out), tensorData(rS.a1), tensorData(rS.a2), tensorData(rS.res),
+    ]);
+    const c1 = topVarianceChannels(sA1, 64, H, W, 4);
+    const c2 = topVarianceChannels(sA2, 32, H, W, 4);
+    const srcnnOutUrl = chwToDataUrl(ycbcrToCHW(sOut, cb, cr, W, H), W, H);
+
+    const srcnnStages = [
+      stg('input', 'Low-res input', 'Your photo, shrunk to the size the models see.', `${w}×${h}×3`, 'single', [tile(lrUrl, '', true)]),
+      stg('bicubic', 'Bicubic 3×', "SRCNN cannot change size, so the photo is first enlarged with plain bicubic. It's blurry on purpose.", `${W}×${H}×3`, 'single', [tile(bicUrl)]),
+      stg('ycbcr', 'Split brightness / colour', 'Eyes notice edges in brightness (Y) far more than in colour (Cb, Cr). Only Y goes through the network.', `${W}×${H}×1`, 'trio', [
+        tile(grayToDataUrl(yBic, W, H), 'Y · brightness'),
+        tile(grayToDataUrl(cb, W, H), 'Cb'),
+        tile(grayToDataUrl(cr, W, H), 'Cr'),
+      ]),
+      stg('conv1', 'Conv1 · 9×9 → 64', '64 learned 9×9 filters scan the image looking for edges, corners and textures. Shown here are the 4 strongest of the 64 maps.', `${W}×${H}×64`, 'grid',
+        c1.map((ch) => tile(grayToDataUrl(sA1.subarray(ch * HW, (ch + 1) * HW), W, H), `map #${ch}`)), '5,248 params'),
+      stg('conv2', 'Conv2 · 5×5 → 32', "Combines those low-level patterns into higher-level 'what should a sharp edge look like here' maps (top 4 of 32 shown).", `${W}×${H}×32`, 'grid',
+        c2.map((ch) => tile(grayToDataUrl(sA2.subarray(ch * HW, (ch + 1) * HW), W, H), `map #${ch}`)), '51,232 params'),
+      stg('residual', 'Conv3 · 5×5 → ΔY', "Collapses everything into one image: the missing high-frequency detail. Grey means 'leave unchanged'; light and dark are edge corrections.", `${W}×${H}×1`, 'single',
+        [tile(grayToDataUrl(sRes, W, H, true))], '801 params'),
+      stg('output', 'Add back + recolour', 'Sharpened brightness = blurry Y + ΔY, then the colour channels are re-attached. Trained only to minimise pixel error (MSE).', `${W}×${H}×3`, 'single',
+        [tile(srcnnOutUrl)], '57,281 params total'),
+    ];
+    tY.dispose?.(); Object.values(rS).forEach((t) => t.dispose?.());
+
+    await nextTick();
+    // SRGAN live intermediate activations
+    const tRgb = new ort.Tensor('float32', lrChw, [1, 3, h, w]);
+    const rG = await Engine.srgan.run({ lr_rgb: tRgb }, ['detail', 'head', 'body', 'sub', 'shuf']);
+    const [gDet, gHead, gBody, gSub, gShuf] = await Promise.all([
+      tensorData(rG.detail), tensorData(rG.head), tensorData(rG.body), tensorData(rG.sub), tensorData(rG.shuf),
+    ]);
+
+    const chTop = topVarianceChannels(gShuf, 64, H, W, 1)[0];
+    const nine = [];
+    for (let k = 0; k < 9; k++) {
+      const idx = chTop * 9 + k;
+      nine.push(tile(grayToDataUrl(gSub.subarray(idx * hw, (idx + 1) * hw), w, h), `(${Math.floor(k / 3)},${k % 3})`, true));
+    }
+    const interleaved = tile(grayToDataUrl(gShuf.subarray(chTop * HW, (chTop + 1) * HW), W, H), 'interleaved 3×');
+
+    // Symmetric RGB detail map around mid-grey
+    const absDet = new Float32Array(3 * HW);
+    for (let i = 0; i < 3 * HW; i++) absDet[i] = Math.abs(gDet[i]);
+    absDet.sort();
+    const mDet = Math.max(absDet[Math.floor(absDet.length * 0.995)], 1e-6);
+    const detVis = new Float32Array(3 * HW);
+    const srganOut = new Float32Array(3 * HW);
+    for (let i = 0; i < 3 * HW; i++) {
+      detVis[i] = Math.min(1, Math.max(0, 0.5 + gDet[i] / (2 * mDet)));
+      srganOut[i] = Math.min(1, Math.max(0, bicChw[i] + gDet[i]));
+    }
+
+    const chHead = topVarianceChannels(gHead, 64, h, w, 4);
+    const chBody = topVarianceChannels(gBody, 64, h, w, 4);
+    const chShuf = topVarianceChannels(gShuf, 64, H, W, 4);
+
+    const srganStages = [
+      stg('input', 'Low-res input', 'Your photo, shrunk to the size the models see. No bicubic pre-step: SRGAN works on raw RGB.', `${w}×${h}×3`, 'single', [tile(lrUrl, '', true)]),
+      stg('head', 'Head · 9×9 → 64', 'A wide 9×9 convolution turns RGB into 64 feature maps while the image is still small and cheap to process.', `${w}×${h}×64`, 'grid',
+        chHead.map((ch) => tile(grayToDataUrl(gHead.subarray(ch * hw, (ch + 1) * hw), w, h), `map ${ch}`, true)), '15,680 params'),
+      stg('body', '8 residual blocks', "Eight conv blocks, each adding a small correction on top of its input, build up context: 'this is fur', 'this is knitted wool'.", `${w}×${h}×64`, 'grid',
+        chBody.map((ch) => tile(grayToDataUrl(gBody.subarray(ch * hw, (ch + 1) * hw), w, h), `map ${ch}`, true)), '591,360 params'),
+      stg('subpixel', 'Sub-pixel maps → shuffle', 'One conv predicts 9 sub-pixel values per output pixel. PixelShuffle interleaves them into a 3× larger grid. New pixels are predicted, not interpolated.', `${w}×${h}×576 → ${W}×${H}×64`, 'subpixel',
+        [...nine, interleaved], '332,352 params'),
+      stg('shuffled', 'Upsampled features', 'After the shuffle, the features live on the full-size grid. Same 64 channels, 3× the spatial resolution.', `${W}×${H}×64`, 'grid',
+        chShuf.map((ch) => tile(grayToDataUrl(gShuf.subarray(ch * HW, (ch + 1) * HW), W, H), `map ${ch}`))),
+      stg('detail', 'Texture detail layer', 'A final 9×9 conv paints a 3-channel detail layer: the texture the generator wants to add. Grey means no change.', `${W}×${H}×3`, 'single',
+        [tile(chwToDataUrl(detVis, W, H))], '15,555 params'),
+      stg('output', 'Detail + bicubic base', "Detail is added to a bicubic base. During training a VGG19 'eye' and a discriminator pushed this toward realistic textures, not just low pixel error.", `${W}×${H}×3`, 'single',
+        [tile(chwToDataUrl(srganOut, W, H))], '991,939 params total'),
+    ];
+    tRgb.dispose?.(); Object.values(rG).forEach((t) => t.dispose?.());
+
+    return { bicubic: bicubicStages, srcnn: srcnnStages, srgan: srganStages };
+  }
+
+  /* ───────────── Tab 2 UI: How It Works ───────────── */
   const SUMMARY = {
     bicubic: 'Fixed 4×4 polynomial blend (0 learned parameters). Smooth and instant, but cannot create new detail.',
     srcnn: '3-layer CNN (57.3K params) trained with MSE loss on brightness (Y). Highest PSNR (30.94 dB), zero hallucinated texture.',
@@ -1228,7 +1743,7 @@
       if (S.how === 'bicubic') {
         box.innerHTML = '<div class="noblue"><strong>No neural layers to graph.</strong> Bicubic uses 16 fixed polynomial weights around each pixel rather than learned convolutions. Switch to <strong>SRCNN</strong> or <strong>SRGAN</strong> above to view their 3D tensor blueprints.</div>';
       } else {
-        box.innerHTML = `<a href="/assets/${S.how}_architecture.svg" target="_blank" rel="noopener" style="display:contents"><img class="blueprint" src="/assets/${S.how}_architecture.svg" alt="${NAMES[S.how]} 3D architecture"></a>`;
+        box.innerHTML = `<img class="blueprint" src="./assets/${S.how}_architecture.svg" alt="${NAMES[S.how]} 3D architecture">`;
       }
     } else if (S.refTab === 'layers') {
       box.innerHTML = '<table><thead><tr><th>Stage</th><th>Role</th><th>Kernel</th><th>In → Out</th><th>Params</th></tr></thead><tbody>'
@@ -1273,8 +1788,7 @@
     if (!stages.length) return;
     cur = (i + stages.length) % stages.length;
     const st = stages[cur];
-    const box = $('#spotlightBox');
-    box.innerHTML = `<div class="spot-content">${spotHTML(st)}</div>`;
+    $('#spotlightBox').innerHTML = `<div class="spot-content">${spotHTML(st)}</div>`;
 
     $('#capK').textContent = `Step ${cur + 1} of ${stages.length}`;
     $('#capTitle').textContent = st.title;
@@ -1317,24 +1831,26 @@
   async function loadPipeline() {
     renderRefBody();
     if (!S.job) return;
-    if (S.pipe && S.pipeJob === S.job.jobId) {
+    if (S.pipe && S.pipeSeq === S.job.seq) {
       buildFilmstrip();
       playing = true; $('#pPlay').textContent = 'Pause';
       autoLoop(++token, 0);
       return;
     }
     token++;
-    $('#spotlightBox').innerHTML = '<div class="busy-pill"><span class="spin"></span><span>Extracting live feature maps…</span></div>';
+    $('#spotlightBox').innerHTML = '<div class="busy-pill"><span class="spin"></span><span>Extracting live feature maps in browser…</span></div>';
     try {
-      const resp = await fetch('/api/pipeline/' + S.job.jobId);
-      const data = await resp.json();
-      if (!resp.ok) throw new Error(data.error || 'Pipeline failed.');
-      S.pipe = data; S.pipeJob = S.job.jobId;
+      await Engine.init();
+      const data = await buildPipelineClient(S.job.lrCanvas);
+      S.pipe = data; S.pipeSeq = S.job.seq;
       if (S.tab !== 'how') return;
       buildFilmstrip();
       playing = true; $('#pPlay').textContent = 'Pause';
       autoLoop(++token, 0);
-    } catch (err) { toast(err.message); }
+    } catch (err) {
+      console.error(err);
+      toast(err.message || 'Pipeline visualization failed.');
+    }
   }
 
   /* ───────────── Top-Level & Sub-Tab Wiring ───────────── */
@@ -1359,24 +1875,17 @@
   $('.brand').addEventListener('click', (e) => { e.preventDefault(); mainTabs.select('studio'); });
 
   /* ───────────── Boot ───────────── */
-  async function init() {
+  function init() {
     setSplit(50);
     renderRefBody();
-    try {
-      S.info = await (await fetch('/api/info')).json();
-    } catch { toast('Cannot reach local server.'); return; }
-
-    $('#device span').textContent = S.info.device === 'mps' ? 'Apple M4 · MPS' : S.info.device.toUpperCase();
-    $('#sampleChips').innerHTML = (S.info.samples || [])
+    $('#sampleChips').innerHTML = SAMPLES
       .map((n) => `<button type="button" class="preset-chip" data-name="${esc(n)}">${esc(n)}</button>`).join('');
     $$('#sampleChips .preset-chip').forEach((b) => b.addEventListener('click', () => {
       S.source = { type: 'sample', name: b.dataset.name };
       runJob();
     }));
-
-    if (!S.info.models.srgan) S.right = 'srcnn';
     leftSeg.place();
-    if (S.info.samples?.includes('butterfly')) runJob();
+    runJob();
   }
   init();
 })();

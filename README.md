@@ -1,6 +1,17 @@
+---
+title: Resolv
+emoji: 🔍
+colorFrom: red
+colorTo: pink
+sdk: static
+pinned: false
+license: mit
+short_description: 3x Super-Resolution Studio (Bicubic, SRCNN, SRGAN)
+---
+
 # Resolv
 
-*Interactive 3× image super-resolution studio visually benchmarking the Perception–Distortion Trade-off across Bicubic, SRCNN (MSE loss), and SRGAN (Perceptual + Adversarial loss).*
+*Interactive 3× image super-resolution studio visually benchmarking the Perception–Distortion Trade-off across Bicubic, SRCNN (MSE loss), and SRGAN (Perceptual + Adversarial loss) — running 100% client-side in the browser via WebGPU / WASM (`onnxruntime-web`).*
 
 ![Resolv Demo](assets/demo.png)
 
@@ -23,23 +34,23 @@ Super-resolution is an ill-posed inverse problem: many sharp high-resolution tex
 
 See [ARCHITECTURE.md](ARCHITECTURE.md) for full layer-by-layer breakdowns and 3D tensor diagrams.
 
-## Quick Start (Local)
+## Quick Start (100% Static Web App)
+
+Because neural inference runs directly in the browser using [ONNX Runtime Web](https://onnxruntime.ai/) (`models/srcnn_x3.onnx` and `models/srgan_x3.onnx`), any static file server can host **Resolv** with zero Python backend required:
+
+```bash
+python3 -m http.server 8765
+```
+
+Then open **http://127.0.0.1:8765** in your browser. Your photos never leave your device.
+
+## Re-Training & Exporting ONNX Weights (Optional)
 
 ```bash
 python3 -m venv .venv
 source .venv/bin/activate
 pip install -r requirements.txt
 
-python app.py --port 8765
+python benchmark.py          # Evaluate PyTorch checkpoints on Set5
+python export_onnx.py        # Export checkpoints -> models/*.onnx
 ```
-
-Then open **http://127.0.0.1:8765** in your browser. Resolv automatically uses Apple Silicon (`mps`) or NVIDIA (`cuda`) when available and falls back cleanly to `cpu`.
-
-## Run with Docker (Hugging Face Spaces Ready)
-
-```bash
-docker build -t resolv .
-docker run -p 7860:7860 resolv
-```
-
-Then open **http://127.0.0.1:7860**.
