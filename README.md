@@ -9,203 +9,191 @@ license: mit
 short_description: 3x Super-Resolution Studio (Bicubic, SRCNN, SRGAN)
 ---
 
-# Resolv — 3× Neural Super-Resolution Studio
+# Resolv
 
-> *"Wait… why does a neural network with a **higher** PSNR score actually look **blurrier** to my eyes?!"*
->
-> That single question sent me down the rabbit hole of **Single-Image Super-Resolution** — and **Resolv** is the interactive visual lab I built from scratch to see the answer with my own eyes.
+*Interactive 3× single-image super-resolution studio comparing **Bicubic**, **SRCNN** (MSE pixel loss), and **SRGAN** (VGG19 perceptual + Relativistic adversarial loss) — trained from scratch in PyTorch and running 100% client-side in the browser via WebGPU / WASM (`onnxruntime-web`).*
 
-[![Live Demo — GitHub Pages](https://img.shields.io/badge/Live_Studio-GitHub_Pages-111113?style=for-the-badge&logo=github)](https://suryavamshikusam.github.io/resolv/)
+[![Live Studio — GitHub Pages](https://img.shields.io/badge/Live_Studio-GitHub_Pages-111113?style=for-the-badge&logo=github)](https://suryavamshikusam.github.io/resolv/)
 [![Hugging Face Space](https://img.shields.io/badge/Hugging_Face-Static_Space-f25560?style=for-the-badge&logo=huggingface&logoColor=white)](https://huggingface.co/spaces/suryavamshikusam/resolv)
-[![PyTorch](https://img.shields.io/badge/Trained_From_Scratch-PyTorch_MPS-ee4c2c?style=for-the-badge&logo=pytorch&logoColor=white)](./model.py)
-[![ONNX Runtime Web](https://img.shields.io/badge/Browser_Inference-WebGPU_%2F_WASM-005ced?style=for-the-badge&logo=webgpu&logoColor=white)](./export_onnx.py)
+[![PyTorch](https://img.shields.io/badge/PyTorch-Apple_Silicon_MPS-ee4c2c?style=for-the-badge&logo=pytorch&logoColor=white)](./model.py)
+[![ONNX Runtime Web](https://img.shields.io/badge/ONNX_Runtime_Web-WebGPU_%2F_WASM-005ced?style=for-the-badge&logo=webgpu&logoColor=white)](./export_onnx.py)
 
-![Resolv Studio Demo](./assets/demo.png)
-
----
-
-## Why I Built This (The Curiosity That Started It All)
-
-I always wondered what really happens when you "enhance" a low-resolution image by `3×` (`9×` more pixels!).
-
-At first, I implemented and trained **SRCNN** (*Dong et al.*) from scratch on my M4 MacBook using standard pixel-wise **Mean Squared Error (MSE)** loss. Watching the validation PSNR climb from **`29.07 dB`** (Bicubic) to **`30.94 dB`** (`+1.87 dB`!) felt amazing — edges became noticeably cleaner and staircase aliasing vanished.
-
-**Then came the surprise:** when I zoomed in to `400%` on fine textures like butterfly wings, knitted fabric, or eyelashes, SRCNN still looked *soft*. Why?
-
-Because super-resolution is an **ill-posed inverse problem**: dozens of different sharp high-resolution textures can shrink down to the exact same blurry low-resolution patch. When a network is punished by **squared pixel error (MSE)**, the safest mathematical bet is to predict the **average** of all plausible sharp textures — and the average of many sharp textures is a *blur*!
-
-I wanted to see what happens when you change *how* the network is judged. So I built and trained a second architecture from scratch: **SRGAN** (*Ledig et al.* + *ESRGAN* BatchNorm-free residual blocks), judged not just by raw pixels, but by a frozen **VGG19 perceptual "visual cortex"** and a 5.2-million-parameter **Relativistic Adversarial Critic (RaGAN)**.
-
-When I evaluated both models on Set5, the **Perception–Distortion Trade-off** (*Blau & Michaeli, CVPR 2018*) jumped right off the screen:
-- **SRCNN won on pixel math (`30.94 dB` PSNR)**, because it plays it safe and averages uncertain details.
-- **SRGAN won on perceptual realism (`0.981` VGG19 distance)** — trading `~1.5 dB` of raw pixel PSNR to synthesize crisp, believable micro-textures!
-
-Reading about this trade-off in a paper is one thing. **Dragging a split-screen curtain across your own photo and watching the live neural feature maps fire layer by layer in your browser** is a whole different experience — so I built **Resolv** to make the entire pipeline transparent, interactive, and 100% client-side.
+![Resolv Studio](./assets/demo.png)
 
 ---
 
-## Real-Photo Neural Pipeline (Opening the Black Box)
+## Why I Built Resolv
 
-Most demos treat neural networks as a black box: *image goes in, bigger image comes out*. In **Resolv's `How it works` tab**, your uploaded photo is passed live through the actual trained layers in your browser so you can inspect the true intermediate tensors at every step:
+When I started implementing `3×` super-resolution (`9×` more pixels) from scratch in PyTorch, I began with **SRCNN** (*Dong et al.*) trained with pixel-wise **Mean Squared Error (MSE)** on the luminance (`Y`) channel. On the Set5 benchmark, SRCNN jumped from **`29.07 dB`** (Bicubic) to **`30.94 dB`** (`+1.87 dB`), sharpening structural edges and removing staircase artifacts.
+
+However, when inspecting fine textures at `4×` zoom (knitted wool, butterfly wing patterns, skin and hair), the MSE-trained output still looked smooth. Because super-resolution is an ill-posed one-to-many inverse problem, many different high-resolution textures map down to the same low-resolution patch. Minimizing squared pixel error forces the network to output the **statistical average** of all plausible sharp solutions — which blurs micro-texture.
+
+To test the other side of the **Perception–Distortion Trade-off** (*Blau & Michaeli, CVPR 2018*), I built and trained a **BatchNorm-free SRGAN** (*Ledig et al.* + *ESRGAN* residual scaling) supervised by a frozen **VGG19** feature extractor (`relu2_2` + `conv5_4`) and a 5.2M-parameter **Relativistic Average Discriminator (`RaGAN`)**:
+- **SRCNN achieves the highest pixel accuracy (`30.94 dB` PSNR)** by predicting the conservative pixel mean.
+- **SRGAN achieves the lowest perceptual error (`0.981` VGG19 distance)** — trading `~1.5 dB` of raw PSNR to synthesize sharp, realistic surface detail.
+
+Instead of leaving these models inside terminal scripts, I built **Resolv** so anyone can drop a photo into the browser, drag a split-screen curtain across all three methods at up to `32×` zoom, and inspect the live intermediate feature maps firing inside each layer.
+
+---
+
+## System Architecture
+
+The diagram below maps how the browser studio, ONNX export pipeline, CLI inference tools, training loops, and PyTorch model definitions connect across the repository:
+
+![Resolv System Architecture](./assets/system_architecture.svg)
+
+---
+
+## Real-Photo Layer Walkthrough (`Bicubic` vs. `SRCNN` vs. `SRGAN`)
+
+In the **`How it works`** tab of [`index.html`](./index.html), the active photo is passed through the exported ONNX layers directly in the browser to extract and render the true intermediate activations at every stage:
 
 ![Real-Photo Intermediate Activations](./assets/real_photo_pipelines.png)
 
-1. **`Bicubic` (`0` learned parameters):** Blends a fixed `4×4` neighborhood of pixels using Catmull-Rom cubic polynomials (`16` static weights). Fast and smooth, but mathematically incapable of creating new high-frequency information.
-2. **`SRCNN` (`57,281` parameters — MSE Pixel Fidelity):** Separates brightness (`Y`) from color (`Cb, Cr`), scans the image with `64` learned `9×9` edge filters (`conv1`), combines them into `32` non-linear structure maps (`conv2`), and predicts a single high-frequency **edge correction residual `ΔY`** (`conv3`) that snaps blurry edges into focus.
-3. **`SRGAN` (`991,939` Generator parameters — Perceptual + Adversarial Realism):** Operates directly on compact low-resolution RGB (`9×` fewer pixels per layer!) across `8` BatchNorm-free Residual Blocks, predicts `576` sub-pixel channels (`64 × 3²`), and uses **`PixelShuffle(3×)`** to interleave `9` predicted sub-pixels into every `3×3` high-resolution patch before painting a sharp RGB texture layer.
+1. **`Bicubic` (`0` parameters):** Interpolates a `4×4` neighborhood using a separable Catmull-Rom cubic spline ($a = -0.75$). Smooth and fast, but unable to reconstruct high-frequency edges lost during downsampling.
+2. **`SRCNN` (`57,281` parameters — MSE Loss):** Pre-upscales with Bicubic `3×`, isolates brightness (`Y`) from `Cb, Cr` chroma, extracts `64` edge/gradient maps (`9×9`), maps them non-linearly into `32` feature maps (`5×5`), and predicts a high-frequency residual correction $\Delta Y$ (`5×5`) added back onto `Y_bicubic`.
+3. **`SRGAN` (`991,939` Generator parameters — VGG19 + RaGAN Loss):** Operates directly on low-resolution RGB (`H × W`) across `8` BatchNorm-free Residual Blocks (`res_scale = 0.2`), expands `64 → 576` sub-pixel channels (`64 × 3²`), interleaves them onto the `3H × 3W` grid via **`PixelShuffle(3×)`**, and adds the learned RGB texture layer onto the `3×` bicubic base.
 
 ---
 
-## Set5 Benchmark: The Perception–Distortion Trade-off in Numbers
+## Set5 Benchmark (`3×` Super-Resolution)
 
-All checkpoints were trained from scratch on **BSD100** patches (`scale = 3×`) on Apple Silicon (`mps`) and evaluated on the standard **Set5** benchmark (cropping a `3 px` scale border on luminance `Y` for PSNR, plus multi-layer `VGG19` `relu2_2 + conv5_4` perceptual feature distance):
+All models were trained from scratch on **BSD100** (`scale = 3×`) on Apple Silicon (`mps`) and evaluated on **Set5** ([`benchmark.py`](./benchmark.py)):
 
-### Overall Set5 Average (`3×` Super-Resolution)
+### Set5 Overall Average
 
-| Model | Learned Params | Loss Function | Pixel Accuracy (`PSNR ↑`) | Perceptual Error (`VGG19 ↓`) | Visual Takeaway |
+| Model | Params | Training Objective | Pixel Accuracy (`PSNR ↑`) | Perceptual Error (`VGG19 ↓`) | Takeaway |
 | :--- | ---: | :--- | :--- | :--- | :--- |
-| **Bicubic** | `0` | Fixed `4×4` cubic spline | `29.07 dB` *(Baseline)* | `1.100` | Smooth analytical baseline; blurry edges |
-| **SRCNN** | `57,281` | Pixel $\mathcal{L}_{\text{MSE}}$ on `Y` | **`30.94 dB`** (`+1.87 dB` · **Best**) | `0.988` | Razor-sharp edges, zero hallucination, smooth micro-texture |
-| **SRGAN** | `991,939` | $\mathcal{L}_{\text{VGG19}} + 0.15\mathcal{L}_1 + 0.008\mathcal{L}_{\text{RaGAN}}$ | `29.43 dB` (`+0.36 dB`) | **`0.981`** (**Best**) | Crisp, photorealistic surface & fabric textures |
+| **Bicubic** | `0` | Fixed `4×4` Catmull-Rom spline | `29.07 dB` *(Baseline)* | `1.100` | Analytical baseline |
+| **SRCNN** | `57,281` | Pixel $\mathcal{L}_{\text{MSE}}$ on `Y` | **`30.94 dB`** (`+1.87 dB` · **Best**) | `0.988` | Best pixel fidelity (MSE) |
+| **SRGAN** | `991,939` | $\mathcal{L}_{\text{VGG19}} + 0.15\mathcal{L}_1 + 0.008\mathcal{L}_{\text{RaGAN}}$ | `29.43 dB` (`+0.36 dB`) | **`0.981`** (**Best**) | Best perceptual realism |
 
-### Per-Image Breakdown Across Set5
+### Per-Image Breakdown on Set5
 
-| Set5 Image | Bicubic `PSNR ↑` / `VGG19 ↓` | SRCNN `PSNR ↑` / `VGG19 ↓` | SRGAN `PSNR ↑` / `VGG19 ↓` | What You Notice When Zoomed to `4×` |
+| Image | Bicubic (`PSNR ↑` / `VGG19 ↓`) | SRCNN (`PSNR ↑` / `VGG19 ↓`) | SRGAN (`PSNR ↑` / `VGG19 ↓`) | Visual Comparison at `4×` Zoom |
 | :--- | :---: | :---: | :---: | :--- |
-| **`baby`** (`512×512`) | `33.91 dB` / `0.916` | **`35.14 dB`** / `0.803` | `33.84 dB` / **`0.754`** | SRGAN reconstructs crisp knitted hat wool & iris texture |
-| **`bird`** (`288×288`) | `32.58 dB` / `1.045` | **`34.88 dB`** / **`0.924`** | `32.98 dB` / `0.941` | SRCNN excels on clean geometric beak & feather contours |
-| **`butterfly`** (`256×256`) | `24.04 dB` / `1.372` | **`27.18 dB`** / **`1.168`** | `25.32 dB` / `1.184` | Massive `+3.14 dB` SRCNN gain on high-contrast wing veins |
-| **`head`** (`280×280`) | `32.88 dB` / `1.055` | **`33.55 dB`** / `1.031` | `32.16 dB` / **`0.879`** | SRGAN cuts perceptual error by **15%**, restoring skin & hair |
-| **`woman`** (`228×344`) | `28.56 dB` / `1.112` | **`30.39 dB`** / **`1.014`** | `28.97 dB` / `1.026` | SRCNN locks onto sharp fabric stripes; SRGAN adds crisp weave |
+| **`baby`** (`512×512`) | `33.91 dB` / `0.916` | **`35.14 dB`** / `0.803` | `33.84 dB` / **`0.754`** | SRGAN restores crisp knitted wool and iris detail |
+| **`bird`** (`288×288`) | `32.58 dB` / `1.045` | **`34.88 dB`** / **`0.924`** | `32.98 dB` / `0.941` | SRCNN produces clean geometric beak and contour edges |
+| **`butterfly`** (`256×256`) | `24.04 dB` / `1.372` | **`27.18 dB`** / **`1.168`** | `25.32 dB` / `1.184` | `+3.14 dB` SRCNN gain on high-contrast wing boundaries |
+| **`head`** (`280×280`) | `32.88 dB` / `1.055` | **`33.55 dB`** / `1.031` | `32.16 dB` / **`0.879`** | SRGAN reduces perceptual distance by **15%** on skin texture |
+| **`woman`** (`228×344`) | `28.56 dB` / `1.112` | **`30.39 dB`** / **`1.014`** | `28.97 dB` / `1.026` | SRCNN sharpens stripe edges; SRGAN adds fabric micro-texture |
 
 ---
 
-## Architecture Blueprints
+## Model Blueprints
 
-Every layer, kernel size, tensor shape, and parameter formula is documented in full inside **[ARCHITECTURE.md](./ARCHITECTURE.md)**.
+Full layer-by-layer tensor dimensions, parameter formulas, receptive field derivations, and loss equations are documented in **[ARCHITECTURE.md](./ARCHITECTURE.md)**.
 
-### 1. SRCNN (`57,281` Parameters — Luminance Residual Learning)
+### SRCNN (`57,281` Parameters)
 ![SRCNN Architecture Blueprint](./assets/srcnn_architecture.svg)
 
-### 2. SRGAN (`991,939` Generator Parameters + `5,211,713` Relativistic Critic)
+### SRGAN (`991,939` Generator Parameters + `5,211,713` Relativistic Critic)
 ![SRGAN Architecture Blueprint](./assets/srgan_architecture.svg)
 
 ---
 
-## How I Built & Shipped It (End-to-End Engineering)
+## How I Built & Engineered Each Component
 
-### 1. Training From Scratch on Apple Silicon (`mps`)
-- **SRCNN ([`train.py`](./train.py)):** Trained in `YCbCr` space on `33×33` luminance patches with two learning-rate groups (`1e-4` for `conv1/conv2`, and `1e-5` for the final reconstruction layer `conv3` — a critical trick from Dong et al. that prevents the output layer from oscillating). Adding a global residual skip connection (`Y_out = Y_bicubic + ΔY`) let the network focus 100% of its capacity on high-frequency edge corrections.
-- **SRGAN ([`train_gan.py`](./train_gan.py)):** Vanilla 2017 SRGANs are notoriously unstable because **Batch Normalization** normalizes feature statistics per mini-batch, washing out local image contrast and creating checkerboard artifacts. I upgraded the generator with **BatchNorm-free Residual Blocks** (*EDSR/ESRGAN* style) scaled by `0.2`, paired with **`PixelShuffle(3×)`** sub-pixel convolution and a **2-stage curriculum**:
-  - **Stage 1 (PSNR Warm-Up):** Trained the Generator with pure $\mathcal{L}_1$ pixel loss (`lr = 2e-4`) so it learns accurate geometry and color before meeting the discriminator.
-  - **Stage 2 (Perceptual + Relativistic GAN):** Froze an ImageNet-pretrained **VGG19** (`relu2_2` mid-level edges + `conv5_4` pre-activation structure) and co-trained against an 8-layer **Spectral-Normalized Relativistic Average Discriminator (`RaGAN`)**.
+### 1. Luminance Residual SRCNN ([`train.py`](./train.py))
+- Operates on the **Y (luminance)** channel in full-range ITU-R BT.601 `YCbCr` space while `Cb` and `Cr` are upscaled via bicubic interpolation.
+- Uses dual learning rates (`1e-4` on feature extraction layers `conv1/conv2`, `1e-5` on reconstruction layer `conv3`) and a global residual skip (`Y_out = Y_bicubic + ΔY`) so all `57,281` weights focus on high-frequency edge corrections.
 
-### 2. Compiling PyTorch to 100% Client-Side WebGPU / WASM ([`export_onnx.py`](./export_onnx.py))
-I wanted anyone visiting my GitHub Pages or Hugging Face Space to test their own photos instantly — with **zero server costs, zero cold starts, and 100% privacy** (your photos never leave your browser).
-- Exported both checkpoints to single-file **ONNX Opset 17** graphs ([`models/srcnn_x3.onnx`](./models/srcnn_x3.onnx) at **`225 KB`** and [`models/srgan_x3.onnx`](./models/srgan_x3.onnx) at **`3.79 MB`**).
-- **Solving Browser WebGPU Operator Quirks:** Standard PyTorch `nn.PReLU` channel broadcasting and `F.interpolate(..., mode="bicubic")` (`Resize(cubic)`) often trigger slow CPU fallbacks in browser WebGPU runtimes. In [`export_onnx.py`](./export_onnx.py), I decomposed `PReLU` into pure primitive ops (`relu(x) - slope * relu(-x)`) and moved the exact Catmull-Rom (`a = -0.75`, `align_corners = false`) separable 3× bicubic pass into typed-array JavaScript, resulting in an ONNX graph that uses **only 8 primitive WebGPU-native operators** (`Conv`, `Relu`, `Add`, `Sub`, `Mul`, `Neg`, `Clip`, `DepthToSpace`) and matches PyTorch numerically to **`2.03 × 10⁻⁶`**!
-- **Seamless Overlapping-Tile Browser Inference:** Large photos are processed in overlapping tiles padded by each network's receptive field (`pad = 16` HR px for SRCNN; `pad = 20` LR px for SRGAN) and stitched seamlessly so browser memory stays flat and the UI stays responsive at 60 FPS.
+### 2. BatchNorm-Free SRGAN + Two-Stage Curriculum ([`train_gan.py`](./train_gan.py))
+- Replaced vanilla SRGAN BatchNorm layers with **BatchNorm-free Residual Blocks** scaled by `0.2` (*ESRGAN* upgrade), preventing batch-statistic contrast drift and checkerboard artifacts.
+- Keeps all `8` residual blocks at low resolution (`H × W`, `9×` fewer pixels per convolution) and upsamples at the end via learned sub-pixel convolution (`Conv 64→576` + `PixelShuffle(3)`).
+- Trained in two stages:
+  1. **Stage 1 ($\mathcal{L}_1$ Warm-Up):** Pre-trains `SRGANGenerator` with pixel-wise $\mathcal{L}_1$ loss to establish stable geometry and color fidelity.
+  2. **Stage 2 (Perceptual + RaGAN):** Optimizes $\mathcal{L}_{\text{VGG19}} + 0.15\mathcal{L}_1 + 0.008\mathcal{L}_{\text{RaGAN}}$ against an 8-layer Spectral-Normalized discriminator.
+
+### 3. Zero-Backend Browser Inference via ONNX Runtime Web ([`export_onnx.py`](./export_onnx.py) & [`index.html`](./index.html))
+- Exported single-file **ONNX Opset 17** graphs ([`models/srcnn_x3.onnx`](./models/srcnn_x3.onnx) at `225 KB` and [`models/srgan_x3.onnx`](./models/srgan_x3.onnx) at `3.79 MB`) that expose both final outputs and intermediate activation tensors.
+- Decomposed `PReLU` into primitive ops (`Relu(x) - slope * Relu(-x)`) and paired the ONNX residual output with a fast separable Catmull-Rom `3×` bicubic pass in TypedArrays, avoiding `Resize(cubic)` WebGPU fallbacks and matching PyTorch output within **`2.03 × 10⁻⁶`**.
+- Processes uploads in overlapping tiles padded by each network's receptive field (`16 px` HR pad for SRCNN; `20 px` LR pad for SRGAN) so large photos upscale without tile seams or UI freezes.
 
 ---
 
-## Complete Repository Structure
+## Repository Structure
 
 ```text
 resolv/
-├── index.html                    # 100% client-side WebGPU/WASM Studio + Live Layer Visualizer
-├── README.md                     # Project story, Set5 benchmarks, and quick-start guide
-├── ARCHITECTURE.md               # Deep-dive tensor blueprints, parameter math & loss equations
+├── index.html                    # Client-side WebGPU/WASM Studio & Live Layer Visualizer
+├── README.md                     # Project overview, system architecture & Set5 benchmarks
+├── ARCHITECTURE.md               # Layer-by-layer tensor specs, spline math & loss equations
 │
-├── models/                       # Browser-ready ONNX Opset 17 models (used by index.html)
-│   ├── srcnn_x3.onnx             # 225 KB — outputs 3x Y channel + live [a1, a2, res] maps
-│   └── srgan_x3.onnx             # 3.79 MB — outputs 3x RGB detail + live [head, body, sub, shuf]
+├── models/                       # Browser ONNX Opset 17 weights loaded by index.html
+│   ├── srcnn_x3.onnx             # 225 KB — outputs [out, a1, a2, res]
+│   └── srgan_x3.onnx             # 3.79 MB — outputs [detail, head, body, sub, shuf]
 │
-├── checkpoints/                  # Scratch-trained PyTorch weights (Apple Silicon MPS)
+├── checkpoints/                  # Trained PyTorch checkpoints
 │   ├── srcnn_real_x3.pth         # 228 KB — 30.94 dB Set5 PSNR
 │   └── srgan_real_x3.pth         # 3.80 MB — 0.981 Set5 VGG19 perceptual distance
 │
-├── assets/                       # Custom-generated light-mode vector & raster blueprints
-│   ├── demo.png                  # Studio UI screenshot
+├── assets/                       # Diagrams & visual walkthrough figures
+│   ├── demo.png                  # Resolv Web Studio screenshot
+│   ├── system_architecture.svg   # End-to-end codebase & dataflow architecture diagram
 │   ├── real_photo_pipelines.png  # Real intermediate activations across Bicubic, SRCNN & SRGAN
-│   ├── srcnn_architecture.svg    # 3D isometric tensor blueprint for SRCNN (.svg + .png)
-│   └── srgan_architecture.svg    # 3D isometric tensor blueprint for SRGAN (.svg + .png)
+│   ├── srcnn_architecture.svg    # 3D tensor blueprint for SRCNN (.svg + .png)
+│   └── srgan_architecture.svg    # 3D tensor blueprint for SRGAN (.svg + .png)
 │
-├── data/set5_val/                # Standard Set5 benchmark images (baby, bird, butterfly, head, woman)
+├── data/set5_val/                # Set5 benchmark samples (baby, bird, butterfly, head, woman)
 │
-├── model.py                      # PyTorch definitions: SRCNN, SRGANGenerator, SRGANDiscriminator, VGGPerceptualLoss
-├── train.py                      # Scratch trainer for SRCNN (Y-channel MSE + dual learning rates)
-├── train_gan.py                  # 2-stage trainer for SRGAN (L1 warmup -> VGG19 + RaGAN adversarial)
+├── model.py                      # SRCNN, SRGANGenerator, SRGANDiscriminator, VGGPerceptualLoss
+├── train.py                      # SRCNN trainer (Y-channel MSE + dual learning rates)
+├── train_gan.py                  # SRGAN 2-stage trainer (L1 warmup -> VGG19 + RaGAN)
 ├── benchmark.py                  # Set5 PSNR ↑ and VGG19 Perceptual Distance ↓ evaluator
-├── upscale.py                    # CLI 3x super-resolution script for local images
-├── export_onnx.py                # Exports & numerically verifies PyTorch checkpoints -> models/*.onnx
+├── upscale.py                    # CLI 3x super-resolution inference script
+├── export_onnx.py                # Exports PyTorch checkpoints -> models/*.onnx & verifies parity
 ├── download_data.py              # Downloads lossless BSD100 training & Set5 validation PNGs
-├── utils.py                      # Device selector (mps -> cuda -> cpu), PSNR & YCbCr helpers
-├── generate_diagrams.py          # Programmatic SVG/PNG generator for the 3D architecture diagrams
-├── generate_pipeline_figure.py   # Captures real intermediate activations into assets/real_photo_pipelines.png
-└── requirements.txt              # Python dependencies for training, benchmarking & ONNX export
+├── utils.py                      # Device selection (mps -> cuda -> cpu), PSNR & YCbCr helpers
+├── generate_diagrams.py          # Generates 3D isometric architecture SVGs/PNGs
+├── generate_pipeline_figure.py   # Extracts real layer activations into real_photo_pipelines.png
+└── requirements.txt              # Python dependencies for training, evaluation & ONNX export
 ```
 
 ---
 
-## Quick Start — Run It Locally in 10 Seconds
+## Quick Start
 
-Because **Resolv** runs neural inference directly inside your browser via `onnxruntime-web`, you don't even need Python packages installed to run the web studio! Any static HTTP server works out of the box:
+### 1. Run the Web Studio Locally (No Python Dependencies Required)
 
 ```bash
 git clone https://github.com/suryavamshikusam/resolv.git
 cd resolv
-
-# Start any static file server:
 python3 -m http.server 8765
 ```
 
-Open **http://127.0.0.1:8765** in Chrome, Edge, or Safari:
-- **Compare Tab:** Pick a Set5 sample (`baby`, `bird`, `butterfly`, `head`, `woman`) or drop/paste (`⌘V`) your own photo, drag the split curtain, and zoom up to `32×` (`Fit`, `2×`, `4×`, `1:1`).
-- **How it works Tab:** Watch your own uploaded photo flow through **Bicubic**, **SRCNN**, and **SRGAN** step by step with live extracted feature maps, 3D blueprints, and layer tables.
+Open **http://127.0.0.1:8765** in your browser.
 
----
-
-## Re-Running the PyTorch Training & ONNX Export Pipeline
-
-Want to train the models from scratch, run the Set5 benchmark in the terminal, or re-export the ONNX graphs?
+### 2. Run PyTorch Benchmarking, Training & ONNX Export
 
 ```bash
 python3 -m venv .venv
 source .venv/bin/activate
 pip install -r requirements.txt
 
-# 1. Download BSD100 (training) + Set5 (validation) lossless PNGs
+# Download BSD100 + Set5 datasets
 python download_data.py
 
-# 2. Evaluate trained checkpoints on Set5 (PSNR ↑ and VGG19 Perceptual Error ↓)
+# Run Set5 PSNR ↑ and VGG19 ↓ benchmark
 python benchmark.py
 
-# 3. Train SRCNN from scratch (MSE loss on Y channel)
-python train.py --epochs 300 --scale 3 --save-path checkpoints/srcnn_real_x3.pth
+# Upscale an image from the CLI
+python upscale.py --input data/set5_val/butterfly.png --checkpoint checkpoints/srgan_real_x3.pth
 
-# 4. Train SRGAN from scratch (Stage 1 L1 warmup + Stage 2 VGG19 + RaGAN Critic)
+# Re-train SRCNN and SRGAN from scratch
+python train.py --epochs 300 --scale 3 --save-path checkpoints/srcnn_real_x3.pth
 python train_gan.py --warmup-epochs 40 --gan-epochs 80 --save-path checkpoints/srgan_real_x3.pth
 
-# 5. Export PyTorch checkpoints to browser-ready ONNX Opset 17 & verify numerical parity
+# Re-export ONNX models and verify numerical equivalence
 python export_onnx.py
 ```
 
 ---
 
-## 5 Cool Things I Learned Building This
+## References
 
-1. **Higher PSNR $\neq$ Better Human Perception:** PSNR measures pixel-by-pixel squared deviation ($\text{PSNR} = 10\log_{10}(1/\text{MSE})$). A model that predicts a slightly shifted edge by just *one pixel* gets heavily penalized by MSE, whereas a blurry average gets rewarded!
-2. **Why BatchNorm Hurts Super-Resolution GANs:** Removing `BatchNorm2d` from residual blocks and scaling each residual branch by `0.2` (*ESRGAN* trick) completely eliminated color shifting and made adversarial training converge cleanly on a laptop GPU.
-3. **Why Luminance (`Y`) Works for SRCNN, While SRGAN Needs Full `RGB`:** Human eyes are far more sensitive to brightness edges than chroma (`Cb, Cr`), so a tiny `57K`-parameter CNN on `Y` is shockingly effective for edge sharpening. For synthesizing realistic micro-textures, however, cross-channel RGB correlations matter.
-4. **`PixelShuffle(3×)` Beats Transposed Convolution:** Instead of `ConvTranspose2d` (which causes uneven overlap and "checkerboard" artifacts), predicting $64 \times 3^2 = 576$ channels at low resolution and periodically shuffling them onto a $3H \times 3W$ grid keeps every convolution at $9\times$ lower pixel count and produces clean, artifact-free textures.
-5. **Decomposing Ops for Browser WebGPU:** Keeping the ONNX graph restricted to 8 primitive tensor ops (`Conv`, `Relu`, `Add`, `Sub`, `Mul`, `Neg`, `Clip`, `DepthToSpace`) let a ~1M-parameter GAN run in the browser on WebGPU in ~1 second with `< 2e-6` drift from PyTorch.
-
----
-
-## References & Papers That Inspired This Project
-
-1. **SRCNN:** Chao Dong, Chen Change Loy, Kaiming He, Xiaoou Tang — *"Image Super-Resolution Using Deep Convolutional Networks"*, ECCV 2014 / TPAMI 2016.
-2. **SRGAN:** Christian Ledig et al. — *"Photo-Realistic Single Image Super-Resolution Using a Generative Adversarial Network"*, CVPR 2017.
-3. **Sub-Pixel Convolution (`PixelShuffle`):** Wenzhe Shi et al. — *"Real-Time Single Image and Video Super-Resolution Using an Efficient Sub-Pixel Convolutional Neural Network"*, CVPR 2016.
-4. **ESRGAN (BN-Free Residual Blocks & RaGAN):** Xintao Wang et al. — *"ESRGAN: Enhanced Super-Resolution Generative Adversarial Networks"*, ECCV Workshops 2018.
-5. **The Perception–Distortion Trade-off:** Yochai Blau, Tomer Michaeli — *"The Perception-Distortion Tradeoff"*, CVPR 2018.
+1. **SRCNN:** C. Dong, C. C. Loy, K. He, X. Tang — *"Image Super-Resolution Using Deep Convolutional Networks"*, ECCV 2014 / TPAMI 2016.
+2. **SRGAN:** C. Ledig et al. — *"Photo-Realistic Single Image Super-Resolution Using a Generative Adversarial Network"*, CVPR 2017.
+3. **Sub-Pixel Convolution (`PixelShuffle`):** W. Shi et al. — *"Real-Time Single Image and Video Super-Resolution Using an Efficient Sub-Pixel Convolutional Neural Network"*, CVPR 2016.
+4. **ESRGAN:** X. Wang et al. — *"ESRGAN: Enhanced Super-Resolution Generative Adversarial Networks"*, ECCV Workshops 2018.
+5. **Perception–Distortion Trade-off:** Y. Blau, T. Michaeli — *"The Perception-Distortion Tradeoff"*, CVPR 2018.
