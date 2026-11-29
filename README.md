@@ -72,11 +72,11 @@ All models were trained from scratch on **BSD100** (`scale = 3×`) on Apple Sili
 
 | Image | Bicubic (`PSNR ↑` / `VGG19 ↓`) | SRCNN (`PSNR ↑` / `VGG19 ↓`) | SRGAN (`PSNR ↑` / `VGG19 ↓`) | Visual Comparison at `4×` Zoom |
 | :--- | :---: | :---: | :---: | :--- |
-| **`baby`** (`512×512`) | `33.91 dB` / `0.916` | **`35.14 dB`** / `0.803` | `33.84 dB` / **`0.754`** | SRGAN restores crisp knitted wool and iris detail |
-| **`bird`** (`288×288`) | `32.58 dB` / `1.045` | **`34.88 dB`** / **`0.924`** | `32.98 dB` / `0.941` | SRCNN produces clean geometric beak and contour edges |
-| **`butterfly`** (`256×256`) | `24.04 dB` / `1.372` | **`27.18 dB`** / **`1.168`** | `25.32 dB` / `1.184` | `+3.14 dB` SRCNN gain on high-contrast wing boundaries |
-| **`head`** (`280×280`) | `32.88 dB` / `1.055` | **`33.55 dB`** / `1.031` | `32.16 dB` / **`0.879`** | SRGAN reduces perceptual distance by **15%** on skin texture |
-| **`woman`** (`228×344`) | `28.56 dB` / `1.112` | **`30.39 dB`** / **`1.014`** | `28.97 dB` / `1.026` | SRCNN sharpens stripe edges; SRGAN adds fabric micro-texture |
+| **`baby`** (`512×512`) | `32.58 dB` / `0.852` | **`33.70 dB`** / `0.803` | `32.63 dB` / **`0.754`** | SRGAN restores crisp knitted wool and iris detail |
+| **`bird`** (`288×288`) | `31.25 dB` / `1.256` | **`33.39 dB`** / **`1.049`** | `31.55 dB` / `1.136` | SRCNN produces clean geometric beak and contour edges |
+| **`butterfly`** (`256×256`) | `22.72 dB` / `1.280` | **`26.07 dB`** / **`1.112`** | `23.64 dB` / `1.225` | `+3.35 dB` SRCNN gain on high-contrast wing boundaries |
+| **`head`** (`280×280`) | `31.59 dB` / `1.142` | **`32.18 dB`** / `1.031` | `31.62 dB` / **`0.879`** | SRGAN reduces perceptual distance by **15%** on skin texture |
+| **`woman`** (`228×344`) | `27.24 dB` / `0.973` | **`29.38 dB`** / `0.946` | `27.72 dB` / **`0.910`** | SRCNN sharpens stripe edges; SRGAN adds fabric micro-texture |
 
 ---
 
