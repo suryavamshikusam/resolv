@@ -1,0 +1,1385 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="light">
+  <title>Resolv</title>
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Ccircle cx='16' cy='16' r='14' fill='%23f65b66'/%3E%3Ccircle cx='16' cy='16' r='6' fill='none' stroke='%23fff' stroke-width='3'/%3E%3C/svg%3E">
+  <style>
+    :root {
+      --bg: #f5f5f7;
+      --grid: #ebebef;
+      --surface: #ffffff;
+      --surface-subtle: #f4f4f6;
+      --stage-bg: #ebedf0;
+      --ink: #111113;
+      --ink-2: #3c3c43;
+      --muted: #6e6e77;
+      --line: rgba(0, 0, 0, 0.08);
+      --line-strong: rgba(0, 0, 0, 0.15);
+      --coral: #f25560;
+      --coral-deep: #d63a46;
+      --coral-soft: #fff0f1;
+      --sans: -apple-system, BlinkMacSystemFont, "SF Pro Text", "SF Pro Display", "Inter", system-ui, sans-serif;
+      --mono: ui-monospace, "SF Mono", Menlo, monospace;
+      --ease: cubic-bezier(0.22, 1, 0.36, 1);
+      --shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.04);
+      --shadow-md: 0 6px 20px rgba(0, 0, 0, 0.07);
+      color-scheme: light;
+    }
+
+    *, *::before, *::after { box-sizing: border-box; }
+    [hidden] { display: none !important; }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      height: 100%;
+      font-family: var(--sans);
+      font-size: 13.5px;
+      line-height: 1.45;
+      color: var(--ink);
+      background-color: var(--bg);
+      background-image:
+        linear-gradient(var(--grid) 1px, transparent 1px),
+        linear-gradient(90deg, var(--grid) 1px, transparent 1px);
+      background-size: 24px 24px;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    /* Desktop app shell: native 125% scale & fits 100% of screen with zero page scroll */
+    @media (min-width: 920px) {
+      html {
+        zoom: 1.25;
+      }
+      body {
+        height: 100%;
+        overflow: hidden;
+        display: flex;
+        flex-direction: column;
+      }
+    }
+
+    button, select { font-family: inherit; }
+    button:focus { outline: none; }
+    button:focus-visible, select:focus-visible, [tabindex]:focus-visible {
+      outline: 2px solid var(--coral);
+      outline-offset: 2px;
+    }
+    img { -webkit-user-drag: none; user-select: none; }
+
+    /* ───────── Top Progress Line ───────── */
+    .progress {
+      position: fixed; inset: 0 0 auto 0; height: 2.5px; z-index: 80;
+      opacity: 0; pointer-events: none; transition: opacity .2s;
+    }
+    .progress.on { opacity: 1; }
+    .progress::after {
+      content: ""; position: absolute; inset: 0 auto 0 0; width: 32%;
+      background: var(--coral); border-radius: 3px;
+      animation: indet 1.05s var(--ease) infinite;
+    }
+    @keyframes indet { from { transform: translateX(-100%); } to { transform: translateX(320%); } }
+
+    /* ───────── Unified macOS Top Bar (52px) ───────── */
+    .topbar {
+      flex: none;
+      height: 52px;
+      display: grid;
+      grid-template-columns: 1fr auto 1fr;
+      align-items: center;
+      gap: 12px;
+      padding: 0 18px;
+      background: rgba(255, 255, 255, 0.88);
+      backdrop-filter: blur(18px) saturate(1.8);
+      -webkit-backdrop-filter: blur(18px) saturate(1.8);
+      border-bottom: 1px solid var(--line);
+      z-index: 40;
+    }
+
+    .brand-group { display: flex; align-items: center; gap: 12px; justify-self: start; }
+    .brand, .brand:visited, .brand:hover, .brand:active {
+      display: inline-flex; align-items: center; gap: 9px;
+      font-weight: 650; font-size: 14.5px; letter-spacing: -0.015em;
+      color: var(--ink); text-decoration: none;
+    }
+    .mark {
+      width: 20px; height: 20px; border-radius: 50%;
+      background: var(--coral); position: relative; flex: none;
+    }
+    .mark::after {
+      content: ""; position: absolute; inset: 5.5px;
+      border: 2.2px solid #fff; border-radius: 50%;
+    }
+    .device-chip {
+      display: inline-flex; align-items: center; gap: 6px;
+      padding: 3px 9px; border-radius: 999px;
+      background: var(--surface-subtle); border: 1px solid var(--line);
+      font: 500 11px var(--mono); color: var(--muted);
+    }
+    .device-chip i { width: 6px; height: 6px; border-radius: 50%; background: #22c55e; }
+
+    .topbar-actions {
+      justify-self: end; display: flex; align-items: center; gap: 8px;
+    }
+
+    /* ───────── macOS Segmented Control ───────── */
+    .seg {
+      position: relative; display: inline-flex; padding: 3px;
+      background: #e9e9ed; border-radius: 9px;
+    }
+    .seg .thumb {
+      position: absolute; top: 3px; bottom: 3px; left: 3px; width: 0;
+      background: #fff; border-radius: 6.5px;
+      box-shadow: 0 1px 3px rgba(0, 0, 0, 0.12), 0 0 0 0.5px rgba(0, 0, 0, 0.05);
+    }
+    .seg .thumb.ready { transition: transform .28s var(--ease), width .28s var(--ease); }
+    .seg button {
+      position: relative; z-index: 1; border: 0; background: transparent; cursor: pointer;
+      padding: 4.5px 14px; font-size: 12.5px; font-weight: 560; color: var(--muted);
+      border-radius: 6.5px; transition: color .18s; white-space: nowrap;
+    }
+    .seg button[aria-selected="true"] { color: var(--ink); font-weight: 600; }
+
+    /* ───────── Clean macOS Buttons ───────── */
+    .btn {
+      display: inline-flex; align-items: center; justify-content: center; gap: 6px;
+      height: 32px; padding: 0 12px; border-radius: 8px; cursor: pointer;
+      font-size: 12.5px; font-weight: 560; color: var(--ink); text-decoration: none; white-space: nowrap;
+      background: #fff; border: 1px solid var(--line-strong);
+      box-shadow: var(--shadow-sm);
+      transition: background .15s, border-color .15s, transform .1s;
+    }
+    .btn:hover { background: #fafafa; border-color: rgba(0, 0, 0, 0.28); }
+    .btn:active { transform: scale(0.985); }
+    .btn svg { width: 14px; height: 14px; flex: none; }
+
+    .btn-dark {
+      background: var(--ink); color: #fff; border-color: var(--ink);
+    }
+    .btn-dark:hover { background: #27272a; border-color: #27272a; color: #fff; }
+
+    .btn-coral {
+      background: var(--coral); color: #fff; border-color: var(--coral);
+    }
+    .btn-coral:hover { background: var(--coral-deep); border-color: var(--coral-deep); color: #fff; }
+
+    /* ───────── Main App Viewport ───────── */
+    .app-body {
+      flex: 1;
+      min-height: 0;
+      padding: 12px 16px 14px;
+      display: flex;
+      flex-direction: column;
+    }
+
+    /* ═══════════════════════════════════════════════════════════════════
+       VIEW 1: STUDIO (Left Image Canvas + Right Unified Inspector)
+       ═══════════════════════════════════════════════════════════════════ */
+    .studio-view {
+      flex: 1;
+      min-height: 0;
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) 304px;
+      gap: 12px;
+    }
+
+    /* Image Stage Card */
+    .stage-shell {
+      position: relative;
+      min-height: 0;
+      background: var(--stage-bg);
+      border: 1px solid var(--line);
+      border-radius: 14px;
+      overflow: hidden;
+      display: flex;
+      flex-direction: column;
+      box-shadow: var(--shadow-sm);
+    }
+
+    .stage {
+      --z: 1; --px: 0px; --py: 0px; --split: 50%;
+      position: relative;
+      flex: 1;
+      min-height: 360px;
+      overflow: hidden;
+      isolation: isolate;
+      touch-action: none;
+      background-image: radial-gradient(rgba(0, 0, 0, 0.07) 1px, transparent 0);
+      background-size: 18px 18px;
+    }
+
+    .layer {
+      position: absolute;
+      inset: 16px;
+      pointer-events: none;
+      opacity: 0;
+      transition: opacity .3s;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+    .stage[data-ready="true"] .layer { opacity: 1; }
+
+    .layer img {
+      max-width: 100%;
+      max-height: 100%;
+      width: auto;
+      height: auto;
+      object-fit: contain;
+      display: block;
+      border-radius: 4px;
+      box-shadow: 0 4px 20px rgba(0, 0, 0, 0.08);
+      transform: translate(var(--px), var(--py)) scale(var(--z));
+      transform-origin: 50% 50%;
+      will-change: transform;
+    }
+    .layer.before {
+      /* Clip in full stage coordinates so the split line matches --split exactly */
+      inset: 0;
+      padding: 16px;
+      clip-path: inset(0 calc(100% - var(--split)) 0 0);
+    }
+    .stage.crisp .layer img { image-rendering: pixelated; }
+
+    .surface { position: absolute; inset: 0; z-index: 2; cursor: grab; }
+    .stage.dragging .surface { cursor: grabbing; }
+
+    /* Clean Non-Competing Corner Labels on the Photo */
+    .corner-pill {
+      position: absolute; top: 12px; z-index: 6;
+      display: inline-flex; align-items: center; gap: 6px;
+      padding: 5px 11px; border-radius: 999px;
+      background: rgba(255, 255, 255, 0.9);
+      backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px);
+      border: 1px solid rgba(0, 0, 0, 0.08);
+      box-shadow: 0 2px 10px rgba(0, 0, 0, 0.08);
+      font-size: 12px; font-weight: 600; color: var(--ink);
+      pointer-events: none; transition: opacity .2s;
+    }
+    .corner-pill.left { left: 12px; }
+    .corner-pill.right { right: 12px; }
+    .corner-pill .sub { font: 500 11px var(--mono); color: var(--muted); }
+    .corner-pill.right .dot { width: 7px; height: 7px; border-radius: 50%; background: var(--coral); }
+
+    /* Clean Apple-Style Draggable Split Line & Handle */
+    .divider {
+      position: absolute; top: 0; bottom: 0; left: var(--split); width: 0; z-index: 8; outline: none;
+    }
+    .divider::before {
+      content: ""; position: absolute; top: 0; bottom: 0; left: -1px; width: 2px;
+      background: #ffffff;
+      box-shadow: 0 0 0 0.5px rgba(0, 0, 0, 0.2), 0 0 10px rgba(0, 0, 0, 0.22);
+    }
+    .divider .hit {
+      position: absolute; top: 0; bottom: 0; left: -18px; width: 36px;
+      cursor: ew-resize; touch-action: none;
+    }
+    .divider .grip {
+      position: absolute; top: 50%; left: 0; width: 36px; height: 36px; margin: -18px 0 0 -18px;
+      border-radius: 50%; display: grid; place-items: center;
+      background: rgba(255, 255, 255, 0.96);
+      border: 1px solid rgba(0, 0, 0, 0.14);
+      box-shadow: 0 3px 12px rgba(0, 0, 0, 0.18);
+      cursor: ew-resize; touch-action: none;
+      transition: transform .15s var(--ease), box-shadow .15s;
+    }
+    .divider:hover .grip, .stage.splitting .grip {
+      transform: scale(1.08);
+      box-shadow: 0 4px 16px rgba(0, 0, 0, 0.24);
+    }
+    .grip svg { width: 16px; height: 16px; color: var(--ink); }
+
+    /* Floating Glass Zoom Dock */
+    .zoombar {
+      position: absolute; left: 50%; bottom: 12px; transform: translateX(-50%); z-index: 9;
+      display: flex; align-items: center; gap: 2px; padding: 3px 5px; border-radius: 999px;
+      background: rgba(255, 255, 255, 0.9);
+      backdrop-filter: blur(14px); -webkit-backdrop-filter: blur(14px);
+      border: 1px solid rgba(0, 0, 0, 0.08);
+      box-shadow: 0 4px 16px rgba(0, 0, 0, 0.1);
+    }
+    .zoombar button {
+      height: 27px; min-width: 27px; padding: 0 8px; border: 0; border-radius: 999px; cursor: pointer;
+      background: transparent; color: var(--ink); font-size: 12px; font-weight: 600;
+      transition: background .12s;
+    }
+    .zoombar button:hover { background: rgba(0, 0, 0, 0.06); }
+    .zoombar .ic { font-size: 15px; line-height: 1; }
+    .zoombar output {
+      min-width: 44px; text-align: center;
+      font: 600 11.5px var(--mono); color: var(--ink-2);
+    }
+    .zoombar .sep { width: 1px; height: 14px; background: rgba(0, 0, 0, 0.1); margin: 0 2px; }
+
+    .stage[data-empty="true"] .corner-pill,
+    .stage[data-empty="true"] .divider,
+    .stage[data-empty="true"] .zoombar,
+    .stage[data-empty="true"] .surface { display: none; }
+
+    .empty {
+      position: absolute; inset: 0; z-index: 4; display: grid; place-items: center; padding: 24px; text-align: center;
+    }
+    .stage:not([data-empty="true"]) .empty { display: none; }
+    .empty-box {
+      width: min(380px, 100%); padding: 28px 24px;
+      border: 1.5px dashed rgba(0, 0, 0, 0.18); border-radius: 14px;
+      background: rgba(255, 255, 255, 0.85);
+    }
+    .empty-box h2 { margin: 0 0 6px; font-size: 17px; font-weight: 650; }
+    .empty-box p { margin: 0 0 14px; color: var(--muted); font-size: 13px; }
+
+    .drop-veil {
+      position: absolute; inset: 8px; z-index: 15; display: none; place-items: center; pointer-events: none;
+      background: rgba(255, 255, 255, 0.82); font-size: 16px; font-weight: 600;
+      border: 2px dashed var(--coral); border-radius: 10px; color: var(--coral-deep);
+    }
+    .stage.dropping:not([data-empty="true"]) .drop-veil { display: grid; }
+
+    .busy {
+      position: absolute; inset: 0; z-index: 20; display: none; place-items: center;
+      background: rgba(245, 245, 247, 0.65); backdrop-filter: blur(4px); -webkit-backdrop-filter: blur(4px);
+    }
+    .stage.busy .busy { display: grid; }
+    .busy-pill {
+      display: inline-flex; align-items: center; gap: 9px; padding: 9px 15px; border-radius: 999px;
+      background: #fff; border: 1px solid var(--line); box-shadow: var(--shadow-md);
+      font-weight: 600; font-size: 12.5px;
+    }
+    .spin {
+      width: 14px; height: 14px; border-radius: 50%;
+      border: 2px solid #e2e2e6; border-top-color: var(--coral);
+      animation: spin .7s linear infinite;
+    }
+    @keyframes spin { to { transform: rotate(360deg); } }
+
+    /* ───────── Right Unified Inspector Sidebar ───────── */
+    .inspector {
+      background: var(--surface);
+      border: 1px solid var(--line);
+      border-radius: 14px;
+      box-shadow: var(--shadow-sm);
+      display: flex;
+      flex-direction: column;
+      min-height: 0;
+      overflow-y: auto;
+    }
+
+    .insp-sec {
+      padding: 13px 15px;
+      border-bottom: 1px solid var(--line);
+    }
+    .insp-sec:last-child { border-bottom: 0; }
+
+    .sec-title {
+      display: flex; align-items: center; justify-content: space-between;
+      margin: 0 0 8px;
+      font-size: 11px; font-weight: 650; text-transform: uppercase;
+      letter-spacing: 0.05em; color: var(--muted);
+    }
+    .res-tag { font: 500 11px var(--mono); color: var(--ink-2); text-transform: none; letter-spacing: 0; }
+
+    /* Preset Sample Chips */
+    .preset-row {
+      display: flex; flex-wrap: wrap; gap: 5px;
+    }
+    .preset-chip {
+      height: 26px; padding: 0 10px; border-radius: 999px; cursor: pointer;
+      font-size: 12px; font-weight: 550; color: var(--ink-2);
+      background: var(--surface-subtle); border: 1px solid transparent;
+      transition: all .14s;
+    }
+    .preset-chip:hover { background: #eaeaee; }
+    .preset-chip.on { background: var(--ink); color: #fff; }
+
+    /* Clean Radio Model List (Single source of truth for After model) */
+    .model-list { display: flex; flex-direction: column; gap: 7px; }
+    .mcard {
+      position: relative;
+      display: grid;
+      grid-template-columns: 16px 1fr auto;
+      align-items: center;
+      gap: 10px;
+      width: 100%;
+      padding: 10px 12px;
+      border-radius: 10px;
+      border: 1px solid var(--line);
+      background: var(--surface);
+      text-align: left;
+      cursor: pointer;
+      transition: border-color .15s, background .15s, box-shadow .15s;
+    }
+    .mcard:hover { background: #fafafa; border-color: rgba(0, 0, 0, 0.18); }
+    .mcard[aria-pressed="true"] {
+      border-color: var(--coral);
+      background: var(--coral-soft);
+      box-shadow: 0 0 0 1px var(--coral);
+    }
+    .mcard .radio-dot {
+      width: 15px; height: 15px; border-radius: 50%;
+      border: 1.5px solid #b8b8c2; background: #fff;
+      display: grid; place-items: center;
+    }
+    .mcard[aria-pressed="true"] .radio-dot {
+      border-color: var(--coral); background: var(--coral);
+    }
+    .mcard[aria-pressed="true"] .radio-dot::after {
+      content: ""; width: 5px; height: 5px; border-radius: 50%; background: #fff;
+    }
+    .mcard .m-name { display: block; font-size: 13.5px; font-weight: 650; color: var(--ink); line-height: 1.2; }
+    .mcard .m-desc { display: block; font-size: 11.5px; color: var(--muted); margin-top: 2px; line-height: 1.3; }
+    .mcard .m-stat {
+      display: flex; flex-direction: column; align-items: flex-end; gap: 2px;
+      font: 500 11px var(--mono); color: var(--muted);
+    }
+
+    /* Left Baseline Segmented Picker */
+    .seg-full { width: 100%; display: grid; grid-template-columns: repeat(3, 1fr); }
+    .seg-full button { padding: 5px 6px; font-size: 12px; text-align: center; }
+
+    /* Big Primary Upload Photo CTA in Inspector */
+    .upload-cta {
+      width: 100%;
+      min-height: 54px;
+      padding: 10px 16px;
+      border-radius: 12px;
+      border: 1px solid #09090b;
+      background: var(--ink);
+      color: #fff;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 10px;
+      cursor: pointer;
+      box-shadow: 0 2px 6px rgba(0, 0, 0, 0.14);
+      transition: background .15s, transform .1s, box-shadow .15s;
+    }
+    .upload-cta:hover { background: #26262b; box-shadow: 0 4px 12px rgba(0, 0, 0, 0.18); }
+    .upload-cta:active { transform: translateY(0.5px); }
+    .upload-cta svg { width: 18px; height: 18px; flex: none; }
+    .upload-cta-text { display: flex; flex-direction: column; align-items: flex-start; text-align: left; line-height: 1.2; }
+    .upload-cta-title { font-size: 14px; font-weight: 650; letter-spacing: -.01em; }
+    .upload-cta-sub { font-size: 11px; color: rgba(255, 255, 255, 0.68); font-weight: 450; margin-top: 2px; }
+
+    .insp-footer {
+      margin-top: auto;
+      padding: 13px 15px;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      background: var(--surface-subtle);
+      border-top: 1px solid var(--line);
+    }
+    .btn-block { width: 100%; height: 36px; justify-content: center; font-size: 13px; }
+
+    /* ═══════════════════════════════════════════════════════════════════
+       VIEW 2: HOW IT WORKS (Full-Width Live Stage + Reference Card Below)
+       ═══════════════════════════════════════════════════════════════════ */
+    .how-view {
+      flex: 1;
+      min-height: 0;
+      overflow-y: auto;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+      padding: 0 2px 16px;
+    }
+
+    .how-bar {
+      flex: none;
+      display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px;
+      padding: 8px 14px;
+      background: var(--surface); border: 1px solid var(--line); border-radius: 12px;
+      box-shadow: var(--shadow-sm);
+    }
+    .how-bar-left { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
+    .how-summary { font-size: 12.5px; color: var(--muted); max-width: 640px; }
+    .how-controls { display: flex; align-items: center; gap: 6px; }
+
+    /* Top Full-Width Card: Live Spotlight + Step Explanation + Filmstrip */
+    .live-stage-card {
+      flex: none;
+      background: var(--surface);
+      border: 1px solid var(--line);
+      border-radius: 14px;
+      padding: 14px;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+      box-shadow: var(--shadow-sm);
+    }
+
+    .live-main {
+      display: grid;
+      grid-template-columns: minmax(0, 1.3fr) minmax(280px, 0.7fr);
+      gap: 14px;
+      align-items: stretch;
+    }
+
+    .spotlight-box {
+      height: clamp(270px, 38vh, 360px);
+      border-radius: 10px;
+      background: var(--stage-bg);
+      border: 1px solid var(--line);
+      position: relative;
+      overflow: hidden;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 14px;
+    }
+
+    .spot-content {
+      width: 100%; height: 100%;
+      display: flex; align-items: center; justify-content: center;
+      animation: fadePop .32s var(--ease);
+    }
+    @keyframes fadePop {
+      from { opacity: 0.35; transform: scale(0.975); }
+      to { opacity: 1; transform: scale(1); }
+    }
+
+    .spot-single {
+      max-width: 100%; max-height: 100%; width: auto; height: auto;
+      object-fit: contain; border-radius: 6px;
+      box-shadow: 0 4px 18px rgba(0, 0, 0, 0.1);
+    }
+    .spot-single.px { image-rendering: pixelated; }
+
+    .spot-grid-2x2 {
+      display: grid; grid-template-columns: 1fr 1fr; grid-template-rows: 1fr 1fr;
+      gap: 8px; height: 100%; aspect-ratio: 1 / 1; max-width: 100%;
+    }
+    .spot-grid-2x2 figure, .spot-trio figure {
+      margin: 0; position: relative; border-radius: 8px; overflow: hidden;
+      border: 1px solid var(--line-strong); background: #fff;
+    }
+    .spot-grid-2x2 img, .spot-trio img {
+      width: 100%; height: 100%; object-fit: cover; display: block;
+    }
+    .spot-grid-2x2 figcaption, .spot-trio figcaption {
+      position: absolute; left: 7px; bottom: 6px; padding: 2px 7px; border-radius: 5px;
+      background: rgba(17, 17, 19, 0.76); color: #fff; font: 600 10.5px var(--mono);
+    }
+
+    .spot-trio {
+      display: grid; grid-template-columns: 1.6fr 1fr; grid-template-rows: 1fr 1fr;
+      gap: 8px; height: 100%; aspect-ratio: 1.25 / 1; max-width: 100%;
+    }
+    .spot-trio figure:first-child { grid-row: 1 / span 2; }
+
+    .spot-subpixel {
+      display: grid; grid-template-columns: 1fr auto 1fr; align-items: center;
+      gap: 14px; width: min(520px, 100%);
+    }
+    .spot-sub9 {
+      display: grid; grid-template-columns: repeat(3, 1fr); gap: 4px; aspect-ratio: 1 / 1;
+    }
+    .spot-sub9 img { width: 100%; height: 100%; object-fit: cover; border-radius: 4px; image-rendering: pixelated; border: 1px solid var(--line); }
+    .spot-sub-arrow { font: 700 12px var(--mono); color: var(--coral-deep); text-align: center; }
+    .spot-sub-out { aspect-ratio: 1 / 1; border-radius: 8px; overflow: hidden; border: 2px solid var(--coral); }
+    .spot-sub-out img { width: 100%; height: 100%; object-fit: cover; display: block; }
+
+    /* Compact Connected Step Filmstrip at Bottom of Live Stage */
+    .filmstrip {
+      flex: none;
+      display: flex; align-items: center; gap: 4px;
+      overflow-x: auto; padding: 4px 2px;
+    }
+    .fstep {
+      flex: 1; min-width: 82px;
+      padding: 6px 7px; border-radius: 9px;
+      border: 1px solid var(--line); background: var(--surface-subtle);
+      cursor: pointer; text-align: left;
+      transition: all .18s var(--ease);
+    }
+    .fstep:hover { border-color: rgba(0, 0, 0, 0.22); background: #fff; }
+    .fstep.active {
+      background: var(--coral-soft); border-color: var(--coral);
+      box-shadow: 0 0 0 1px var(--coral);
+    }
+    .fstep .fn { display: block; font: 600 10px var(--mono); color: var(--coral-deep); }
+    .fstep .ft {
+      display: block; font-size: 11px; font-weight: 600; color: var(--ink);
+      white-space: nowrap; overflow: hidden; text-overflow: ellipsis; margin-top: 1px;
+    }
+    .farrow { flex: none; color: #b8b8c2; font-size: 11px; user-select: none; }
+    .farrow.done { color: var(--coral); }
+
+    /* Step Explanation Panel (Right of Spotlight) */
+    .step-explain-card {
+      display: flex;
+      flex-direction: column;
+      justify-content: center;
+      background: var(--surface-subtle);
+      border: 1px solid var(--line);
+      border-radius: 10px;
+      padding: 18px 20px;
+    }
+    .step-meta-row { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 8px; margin-bottom: 8px; }
+    .step-kicker { font: 600 11px var(--mono); color: var(--coral-deep); text-transform: uppercase; letter-spacing: .04em; }
+    .step-badges { display: flex; flex-wrap: wrap; gap: 6px; }
+    .mini-pill {
+      font: 500 11px var(--mono); padding: 2px 7px; border-radius: 5px;
+      background: var(--surface); border: 1px solid var(--line); color: var(--ink-2);
+    }
+    .mini-pill.coral { background: var(--coral-soft); border-color: #f8c9ce; color: var(--coral-deep); }
+    .step-explain-card h2 { margin: 0 0 8px; font-size: 19px; font-weight: 650; letter-spacing: -.015em; }
+    .step-explain-card p { margin: 0; color: var(--ink-2); font-size: 13.5px; line-height: 1.55; }
+
+    /* Bottom Full-Width Reference Card: Blueprint / Layer Table / Set5 Scores */
+    .ref-card {
+      flex: none;
+      background: var(--surface); border: 1px solid var(--line); border-radius: 14px;
+      padding: 14px 16px; box-shadow: var(--shadow-sm);
+      display: flex; flex-direction: column; gap: 12px;
+    }
+    .ref-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
+    .ref-body { display: block; overflow-x: auto; }
+    .blueprint { display: block; width: 100%; max-height: 360px; object-fit: contain; border-radius: 8px; border: 1px solid var(--line); background: #fafafc; }
+    .noblue { padding: 18px; border: 1px dashed var(--line-strong); border-radius: 9px; color: var(--ink-2); font-size: 13px; }
+
+    table { width: 100%; border-collapse: collapse; font-size: 13px; }
+    th, td { text-align: left; padding: 9px 10px; border-bottom: 1px solid var(--line); vertical-align: middle; }
+    tbody tr:last-child td { border-bottom: 0; }
+    th { font: 600 11px var(--mono); text-transform: uppercase; letter-spacing: .04em; color: var(--muted); background: var(--surface); }
+    td code { font: 11.5px var(--mono); background: var(--surface-subtle); padding: 2px 6px; border-radius: 4px; }
+    .metric-cell { display: inline-flex; align-items: center; gap: 7px; flex-wrap: wrap; }
+    .metric-val { font: 500 13px var(--mono); color: var(--ink); }
+    td.best .metric-val { font-weight: 700; }
+    .metric-delta { font: 500 11.5px var(--mono); color: var(--muted); }
+    .metric-delta.pos { color: #15803d; }
+    .best-pill {
+      font: 600 10.5px var(--mono); padding: 2px 7px; border-radius: 999px;
+      background: #111113; color: #fff; letter-spacing: .02em;
+    }
+    .best-pill.coral { background: var(--coral-soft); color: var(--coral-deep); border: 1px solid #f8c9ce; }
+    .table-note { margin: 10px 0 0; font-size: 12px; color: var(--muted); }
+
+    .toast {
+      position: fixed; left: 50%; bottom: 20px; z-index: 90; transform: translate(-50%, 16px); opacity: 0; pointer-events: none;
+      padding: 9px 16px; border-radius: 999px; background: var(--ink); color: #fff; font-size: 13px; font-weight: 500;
+      box-shadow: var(--shadow-md); transition: opacity .25s, transform .25s var(--ease);
+    }
+    .toast.show { opacity: 1; transform: translate(-50%, 0); }
+
+    @media (max-width: 919px) {
+      .studio-view, .live-main { grid-template-columns: 1fr; }
+      .stage { height: 56vh; }
+      .device-chip, .how-summary { display: none; }
+    }
+    @media (prefers-reduced-motion: reduce) {
+      *, *::before, *::after { animation-duration: .01ms !important; transition-duration: .01ms !important; }
+    }
+  </style>
+</head>
+<body>
+  <div class="progress" id="topProgress" aria-hidden="true"></div>
+
+  <!-- ═════════════ UNIFIED MACOS TOP BAR ═════════════ -->
+  <header class="topbar">
+    <div class="brand-group">
+      <a class="brand" href="#studio"><span class="mark" aria-hidden="true"></span>Resolv</a>
+    </div>
+
+    <div class="seg" id="mainTabs" role="tablist" aria-label="Workspace View">
+      <button type="button" role="tab" data-v="studio" aria-selected="true">Compare</button>
+      <button type="button" role="tab" data-v="how" aria-selected="false" tabindex="-1">How it works</button>
+    </div>
+
+    <div class="topbar-actions">
+      <span class="device-chip" id="device"><i aria-hidden="true"></i><span>M4 · MPS</span></span>
+      <input type="file" id="fileInput" accept="image/*" hidden>
+    </div>
+  </header>
+
+  <main class="app-body">
+    <!-- ═════════════ TAB 1: COMPARE STUDIO (100% Viewport-Fitted) ═════════════ -->
+    <section id="view-studio" class="studio-view" aria-label="Image Comparison Studio">
+      <!-- Left: Full Uncropped Split-Screen Stage -->
+      <div class="stage-shell">
+        <div class="stage" id="stage" data-empty="true" data-ready="false">
+          <div class="layer after"><img id="imgAfter" alt="Upscaled result"></div>
+          <div class="layer before"><img id="imgBefore" alt="Comparison baseline"></div>
+          <div class="surface" id="surface" tabindex="0" role="application"
+               aria-label="Comparison canvas. Scroll to zoom, drag to pan, arrow keys to nudge."></div>
+
+          <div class="corner-pill left" id="tagLeft">
+            <span id="lblLeft">Bicubic</span>
+            <span class="sub" id="metaLeft"></span>
+          </div>
+          <div class="corner-pill right" id="tagRight">
+            <span class="dot" aria-hidden="true"></span>
+            <span id="lblRight">SRGAN</span>
+            <span class="sub" id="metaRight"></span>
+          </div>
+
+          <div class="divider" id="divider" role="slider" tabindex="0" aria-label="Split comparison curtain"
+               aria-orientation="horizontal" aria-valuemin="0" aria-valuemax="100" aria-valuenow="50">
+            <span class="hit"></span>
+            <span class="grip" aria-hidden="true">
+              <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M7 6l-4 4 4 4M13 6l4 4-4 4"/></svg>
+            </span>
+          </div>
+
+          <div class="zoombar" id="zoombar" role="group" aria-label="Zoom controls">
+            <button type="button" class="ic" id="zOut" aria-label="Zoom out">−</button>
+            <output id="zRead" aria-live="off">Fit</output>
+            <button type="button" class="ic" id="zIn" aria-label="Zoom in">+</button>
+            <span class="sep" aria-hidden="true"></span>
+            <button type="button" id="zFit">Fit</button>
+            <button type="button" id="z2x">2×</button>
+            <button type="button" id="z4x">4×</button>
+            <button type="button" id="z1to1" title="100% native output pixels">1:1</button>
+          </div>
+
+          <div class="empty" id="empty">
+            <div class="empty-box">
+              <h2>Drop any photo here</h2>
+              <p>or paste with ⌘V to compare 3× super-resolution side by side.</p>
+              <button type="button" class="btn btn-dark" id="btnUploadEmpty">Choose photo</button>
+            </div>
+          </div>
+          <div class="drop-veil" aria-hidden="true">Drop photo to upscale 3×</div>
+          <div class="busy" id="busy" role="status"><div class="busy-pill"><span class="spin"></span><span id="busyText">Upscaling 3×…</span></div></div>
+        </div>
+      </div>
+
+      <!-- Right: Single Cohesive macOS Inspector Panel -->
+      <aside class="inspector" aria-label="Inspector controls">
+        <div class="insp-sec">
+          <div class="sec-title">
+            <span>Sample Photos</span>
+            <span class="res-tag" id="resBadge"></span>
+          </div>
+          <div class="preset-row" id="sampleChips"></div>
+        </div>
+
+        <div class="insp-sec">
+          <div class="sec-title"><span>Upscale Model (Right Side)</span></div>
+          <div class="model-list" id="rcards">
+            <button type="button" class="mcard" data-m="bicubic" aria-pressed="false">
+              <span class="radio-dot" aria-hidden="true"></span>
+              <span>
+                <span class="m-name">Bicubic</span>
+                <span class="m-desc">Standard 4×4 interpolation</span>
+              </span>
+              <span class="m-stat"><span data-ms>–</span></span>
+            </button>
+
+            <button type="button" class="mcard" data-m="srcnn" aria-pressed="false">
+              <span class="radio-dot" aria-hidden="true"></span>
+              <span>
+                <span class="m-name">SRCNN</span>
+                <span class="m-desc">Sharp edges · MSE pixel accuracy</span>
+              </span>
+              <span class="m-stat"><span data-ms>–</span></span>
+            </button>
+
+            <button type="button" class="mcard" data-m="srgan" aria-pressed="true">
+              <span class="radio-dot" aria-hidden="true"></span>
+              <span>
+                <span class="m-name">SRGAN</span>
+                <span class="m-desc">Crisp realistic texture · GAN</span>
+              </span>
+              <span class="m-stat"><span data-ms>–</span></span>
+            </button>
+          </div>
+        </div>
+
+        <div class="insp-sec">
+          <div class="sec-title"><span>Compare Against (Left Side)</span></div>
+          <div class="seg seg-full" id="leftSeg" role="tablist" aria-label="Left baseline">
+            <button type="button" role="tab" data-v="original" aria-selected="false">Original</button>
+            <button type="button" role="tab" data-v="bicubic" aria-selected="true">Bicubic</button>
+            <button type="button" role="tab" data-v="srcnn" aria-selected="false">SRCNN</button>
+          </div>
+        </div>
+
+        <div class="insp-sec">
+          <button type="button" class="upload-cta" id="btnUpload">
+            <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M10 13.5V3.5M6 7.5l4-4 4 4"/><path d="M3.5 14v1.5A1.5 1.5 0 0 0 5 17h10a1.5 1.5 0 0 0 1.5-1.5V14"/>
+            </svg>
+            <span class="upload-cta-text">
+              <span class="upload-cta-title">Upload Photo</span>
+              <span class="upload-cta-sub">Drop image or paste ⌘V · 3× upscale</span>
+            </span>
+          </button>
+        </div>
+
+        <div class="insp-footer">
+          <a class="btn btn-coral btn-block" id="btnDownload" download hidden>Download 3× PNG</a>
+          <button type="button" class="btn btn-block" id="jumpHowBtn">See how the layers work →</button>
+        </div>
+      </aside>
+    </section>
+
+    <!-- ═════════════ TAB 2: HOW IT WORKS (100% Viewport-Fitted) ═════════════ -->
+    <section id="view-how" class="how-view" aria-label="How it works" hidden>
+      <div class="how-bar">
+        <div class="how-bar-left">
+          <div class="seg" id="modelTabs" role="tablist" aria-label="Pipeline Model">
+            <button type="button" role="tab" data-v="bicubic" aria-selected="false" tabindex="-1">Bicubic</button>
+            <button type="button" role="tab" data-v="srcnn" aria-selected="true">SRCNN</button>
+            <button type="button" role="tab" data-v="srgan" aria-selected="false" tabindex="-1">SRGAN</button>
+          </div>
+          <span class="how-summary" id="blurbText"></span>
+        </div>
+        <div class="how-controls">
+          <button type="button" class="btn" id="pPrev" aria-label="Previous step">←</button>
+          <button type="button" class="btn btn-dark" id="pPlay" style="min-width:74px">Pause</button>
+          <button type="button" class="btn" id="pNext" aria-label="Next step">→</button>
+        </div>
+      </div>
+
+      <!-- Full-Width Live Activation Stage + Step Explanation + Filmstrip -->
+      <div class="live-stage-card">
+        <div class="live-main">
+          <div class="spotlight-box" id="spotlightBox">
+            <div class="spot-content" id="spotContent"></div>
+          </div>
+
+          <div class="step-explain-card" aria-live="polite">
+            <div class="step-meta-row">
+              <span class="step-kicker" id="capK">Step 1</span>
+              <div class="step-badges" id="capBadges"></div>
+            </div>
+            <h2 id="capTitle">Loading live activations…</h2>
+            <p id="capText">Running your active photo through the trained network layers.</p>
+          </div>
+        </div>
+        <div class="filmstrip" id="filmstrip" aria-label="Pipeline steps"></div>
+      </div>
+
+      <!-- Below: Full-Width Neat Reference Card (3D Blueprint / Layer Table / Set5 Scores) -->
+      <div class="ref-card">
+        <div class="ref-head">
+          <div class="seg" id="refTabs" role="tablist" aria-label="Architecture details">
+            <button type="button" role="tab" data-v="blueprint" aria-selected="true">3D Blueprint</button>
+            <button type="button" role="tab" data-v="layers" aria-selected="false" tabindex="-1">Layer Table</button>
+            <button type="button" role="tab" data-v="scores" aria-selected="false" tabindex="-1">Benchmark</button>
+          </div>
+        </div>
+        <div class="ref-body" id="refBody"></div>
+      </div>
+    </section>
+  </main>
+
+  <div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+<script>
+(() => {
+  const $ = (s, r = document) => r.querySelector(s);
+  const $$ = (s, r = document) => [...r.querySelectorAll(s)];
+  const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+  const NAMES = { original: 'Original', bicubic: 'Bicubic', srcnn: 'SRCNN', srgan: 'SRGAN' };
+
+  const S = {
+    info: null, job: null, left: 'bicubic', right: 'srgan',
+    zoom: 1, px: 0, py: 0, split: 50,
+    source: { type: 'sample', name: 'butterfly' }, busy: false,
+    tab: 'studio', how: 'srcnn', refTab: 'blueprint', pipe: null, pipeJob: null,
+  };
+
+  /* ───────────── Segmented Control Helper ───────────── */
+  function Seg(el, onSelect) {
+    const buttons = $$('button', el);
+    const thumb = document.createElement('span');
+    thumb.className = 'thumb';
+    el.prepend(thumb);
+    const api = {
+      place() {
+        const a = buttons.find((b) => b.getAttribute('aria-selected') === 'true');
+        if (!a || !a.offsetWidth) return;
+        thumb.style.width = a.offsetWidth + 'px';
+        thumb.style.transform = `translateX(${a.offsetLeft - 3}px)`;
+      },
+      select(v, silent) {
+        buttons.forEach((b) => {
+          const on = b.dataset.v === v;
+          b.setAttribute('aria-selected', String(on));
+          b.tabIndex = on ? 0 : -1;
+        });
+        api.place();
+        if (!silent) onSelect(v);
+      },
+    };
+    buttons.forEach((b) => {
+      b.addEventListener('click', () => api.select(b.dataset.v));
+      b.addEventListener('keydown', (e) => {
+        if (e.key !== 'ArrowRight' && e.key !== 'ArrowLeft') return;
+        e.preventDefault();
+        const i = buttons.indexOf(b);
+        const n = buttons[(i + (e.key === 'ArrowRight' ? 1 : -1) + buttons.length) % buttons.length];
+        api.select(n.dataset.v);
+        n.focus();
+      });
+    });
+    addEventListener('resize', api.place);
+    api.place();
+    requestAnimationFrame(() => thumb.classList.add('ready'));
+    return api;
+  }
+
+  let toastTimer;
+  function toast(msg) {
+    const t = $('#toast');
+    t.textContent = msg;
+    t.classList.add('show');
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(() => t.classList.remove('show'), 3800);
+  }
+  function setBusy(on, text) {
+    $('#stage').classList.toggle('busy', on);
+    $('#topProgress').classList.toggle('on', on);
+    if (text) $('#busyText').textContent = text;
+  }
+
+  /* ───────────── Studio Zoom & Pan (1.0x = Full Uncropped Fit!) ───────────── */
+  const stage = $('#stage'), imgA = $('#imgAfter'), imgB = $('#imgBefore');
+  const surface = $('#surface'), divider = $('#divider'), zRead = $('#zRead');
+
+  function metrics() {
+    const r = stage.getBoundingClientRect();
+    const pad = 32;
+    const availW = Math.max(1, r.width - pad), availH = Math.max(1, r.height - pad);
+    const nw = imgA.naturalWidth || 1, nh = imgA.naturalHeight || 1;
+    const fit = Math.min(availW / nw, availH / nh);
+    return { r, bw: r.width, bh: r.height, dw: nw * fit, dh: nh * fit, fit };
+  }
+
+  function applyView() {
+    const m = metrics();
+    const mx = Math.max(0, (m.dw * S.zoom - (m.bw - 32)) / 2);
+    const my = Math.max(0, (m.dh * S.zoom - (m.bh - 32)) / 2);
+    S.px = Math.min(mx, Math.max(-mx, S.px));
+    S.py = Math.min(my, Math.max(-my, S.py));
+    if (S.zoom <= 1.01) { S.zoom = 1; S.px = 0; S.py = 0; }
+
+    stage.style.setProperty('--z', S.zoom);
+    stage.style.setProperty('--px', S.px + 'px');
+    stage.style.setProperty('--py', S.py + 'px');
+
+    /* Intuitive zoom label: Fit at 1.0x, then 1.5x, 2.0x, 4.0x... */
+    zRead.textContent = S.zoom <= 1.01 ? 'Fit' : (S.zoom < 10 ? S.zoom.toFixed(1) + '×' : Math.round(S.zoom) + '×');
+    stage.classList.toggle('crisp', S.zoom * m.fit >= 1.2);
+  }
+
+  function zoomTo(nz, cx, cy) {
+    nz = Math.min(32, Math.max(1, nz));
+    const r = stage.getBoundingClientRect();
+    const ox = (cx ?? r.left + r.width / 2) - (r.left + r.width / 2);
+    const oy = (cy ?? r.top + r.height / 2) - (r.top + r.height / 2);
+    const k = nz / S.zoom;
+    S.px = ox - (ox - S.px) * k;
+    S.py = oy - (oy - S.py) * k;
+    S.zoom = nz;
+    applyView();
+  }
+  const resetView = () => { S.zoom = 1; S.px = 0; S.py = 0; applyView(); };
+
+  stage.addEventListener('wheel', (e) => {
+    if (stage.dataset.empty === 'true') return;
+    e.preventDefault();
+    const dy = e.deltaMode === 1 ? e.deltaY * 16 : e.deltaY;
+    zoomTo(S.zoom * Math.exp(-dy * (e.ctrlKey ? 0.012 : 0.0018)), e.clientX, e.clientY);
+  }, { passive: false });
+
+  $('#zIn').onclick = () => zoomTo(S.zoom * 1.5);
+  $('#zOut').onclick = () => zoomTo(S.zoom / 1.5);
+  $('#zFit').onclick = resetView;
+  $('#z2x').onclick = () => zoomTo(2);
+  $('#z4x').onclick = () => zoomTo(4);
+  $('#z1to1').onclick = () => { const f = metrics().fit; zoomTo(f < 1 ? 1 / f : 1); };
+  surface.addEventListener('dblclick', (e) => zoomTo(S.zoom > 1.2 ? 1 : 3, e.clientX, e.clientY));
+
+  let drag = null;
+  surface.addEventListener('pointerdown', (e) => {
+    if (e.button !== 0) return;
+    surface.setPointerCapture(e.pointerId);
+    drag = { x: e.clientX, y: e.clientY, px: S.px, py: S.py };
+    stage.classList.add('dragging');
+  });
+  surface.addEventListener('pointermove', (e) => {
+    if (!drag || !surface.hasPointerCapture(e.pointerId)) return;
+    if (S.zoom > 1.01) {
+      S.px = drag.px + (e.clientX - drag.x);
+      S.py = drag.py + (e.clientY - drag.y);
+      applyView();
+    }
+  });
+  const endDrag = () => { drag = null; stage.classList.remove('dragging'); };
+  surface.addEventListener('pointerup', endDrag);
+  surface.addEventListener('pointercancel', endDrag);
+
+  surface.addEventListener('keydown', (e) => {
+    const step = 40;
+    const pan = { ArrowLeft: [step, 0], ArrowRight: [-step, 0], ArrowUp: [0, step], ArrowDown: [0, -step] }[e.key];
+    if (pan) { e.preventDefault(); if (S.zoom <= 1.01) zoomTo(2); S.px += pan[0]; S.py += pan[1]; applyView(); }
+    else if (e.key === '+' || e.key === '=') { e.preventDefault(); zoomTo(S.zoom * 1.4); }
+    else if (e.key === '-') { e.preventDefault(); zoomTo(S.zoom / 1.4); }
+    else if (e.key === '0') { e.preventDefault(); resetView(); }
+  });
+  addEventListener('resize', applyView);
+
+  /* Split Curtain */
+  function setSplit(p) {
+    S.split = Math.min(100, Math.max(0, p));
+    stage.style.setProperty('--split', S.split + '%');
+    divider.setAttribute('aria-valuenow', String(Math.round(S.split)));
+    $('#tagLeft').style.opacity = S.split < 18 ? 0 : 1;
+    $('#tagRight').style.opacity = S.split > 82 ? 0 : 1;
+  }
+  function animateSplit(from, to, ms) {
+    if (reduce) { setSplit(to); return; }
+    const t0 = performance.now();
+    const ease = (t) => 1 - Math.pow(1 - t, 3);
+    (function f(now) {
+      const t = Math.min(1, (now - t0) / ms);
+      setSplit(from + (to - from) * ease(t));
+      if (t < 1) requestAnimationFrame(f);
+    })(t0);
+  }
+  divider.addEventListener('pointerdown', (e) => {
+    divider.setPointerCapture(e.pointerId);
+    stage.classList.add('splitting');
+    e.preventDefault();
+  });
+  divider.addEventListener('pointermove', (e) => {
+    if (!divider.hasPointerCapture(e.pointerId)) return;
+    const r = stage.getBoundingClientRect();
+    setSplit(((e.clientX - r.left) / r.width) * 100);
+  });
+  const endSplit = () => stage.classList.remove('splitting');
+  divider.addEventListener('pointerup', endSplit);
+  divider.addEventListener('pointercancel', endSplit);
+  divider.addEventListener('keydown', (e) => {
+    const d = e.shiftKey ? 10 : 3;
+    if (e.key === 'ArrowLeft') { e.preventDefault(); setSplit(S.split - d); }
+    else if (e.key === 'ArrowRight') { e.preventDefault(); setSplit(S.split + d); }
+  });
+
+  /* ───────────── Studio Model Sync ───────────── */
+  const fmtMs = (ms) => (ms < 1000 ? Math.round(ms) + ' ms' : (ms / 1000).toFixed(1) + ' s');
+  function metaText(m) {
+    const r = S.job?.results[m];
+    if (!r) return '';
+    if (m === 'original') return S.job?.inputSize ? `${S.job.inputSize[0]}×${S.job.inputSize[1]}` : '';
+    return r.ms > 0 ? fmtMs(r.ms) : '';
+  }
+
+  async function setImage(el, url) {
+    if (el.dataset.src === url) return;
+    const im = new Image();
+    im.src = url;
+    try { await im.decode(); } catch { /* ignore */ }
+    el.src = url;
+    el.dataset.src = url;
+  }
+
+  const leftSeg = Seg($('#leftSeg'), (v) => {
+    S.left = v;
+    showSides();
+  });
+
+  function syncUI() {
+    $('#lblLeft').textContent = NAMES[S.left] || S.left;
+    $('#lblRight').textContent = (NAMES[S.right] || S.right) + ' 3×';
+    $('#metaLeft').textContent = metaText(S.left);
+    $('#metaRight').textContent = metaText(S.right);
+    leftSeg.select(S.left, true);
+
+    $$('.mcard').forEach((c) => {
+      const m = c.dataset.m;
+      const r = S.job?.results[m];
+      c.disabled = !r;
+      c.setAttribute('aria-pressed', String(S.right === m));
+      $('[data-ms]', c).textContent = r ? fmtMs(r.ms) : '–';
+    });
+
+    const dl = $('#btnDownload');
+    if (S.job) {
+      dl.hidden = false;
+      dl.href = S.job.results[S.right].url;
+      dl.download = `${(S.job.source || 'photo').replace(/\.[^.]+$/, '')}_${S.right}_x3.png`;
+    }
+  }
+
+  async function showSides() {
+    if (!S.job) return;
+    await Promise.all([
+      setImage(imgB, S.job.results[S.left].url),
+      setImage(imgA, S.job.results[S.right].url),
+    ]);
+    syncUI();
+    applyView();
+  }
+
+  $$('.mcard').forEach((c) => c.addEventListener('click', () => {
+    S.right = c.dataset.m;
+    if (S.left === S.right) {
+      S.left = S.right === 'bicubic' ? 'original' : 'bicubic';
+    }
+    showSides();
+  }));
+
+  async function runJob() {
+    if (S.busy) return;
+    S.busy = true;
+    setBusy(true, 'Upscaling 3× on Apple Silicon…');
+    try {
+      const qs = new URLSearchParams();
+      let body;
+      if (S.source.type === 'sample') qs.set('sample', S.source.name);
+      else body = S.source.file;
+      const url = '/api/upscale' + (qs.toString() ? '?' + qs : '');
+      const resp = await fetch(url, { method: 'POST', body, headers: { 'Content-Type': 'application/octet-stream' } });
+      const data = await resp.json();
+      if (!resp.ok) throw new Error(data.error || 'Upscale failed.');
+
+      data.source = S.source.type === 'sample' ? S.source.name + '.png' : S.source.file.name;
+      S.job = data;
+      S.pipe = null;
+      if (!data.results[S.right]) S.right = 'bicubic';
+      if (S.left === S.right) S.left = 'original';
+
+      resetView();
+      await showSides();
+      stage.dataset.empty = 'false';
+      stage.dataset.ready = 'true';
+      setSplit(100);
+      setTimeout(() => animateSplit(100, 50, 900), 80);
+
+      const [iw, ih] = data.inputSize, [ow, oh] = data.outputSize;
+      $('#resBadge').textContent = `${iw}×${ih} → ${ow}×${oh}`;
+
+      $$('#sampleChips .preset-chip').forEach((c) => c.classList.toggle('on', S.source.type === 'sample' && c.dataset.name === S.source.name));
+      if (S.tab === 'how') loadPipeline();
+    } catch (err) {
+      toast(err.message);
+      if (!S.job) stage.dataset.empty = 'true';
+    } finally {
+      setBusy(false);
+      S.busy = false;
+    }
+  }
+
+  function useFile(file) {
+    if (!file) return;
+    if (!file.type.startsWith('image/')) { toast('Please select a valid image.'); return; }
+    S.source = { type: 'file', file };
+    if (S.tab !== 'studio') mainTabs.select('studio');
+    runJob();
+  }
+
+  $('#btnUpload').onclick = $('#btnUploadEmpty').onclick = () => $('#fileInput').click();
+  $('#fileInput').addEventListener('change', (e) => { useFile(e.target.files[0]); e.target.value = ''; });
+
+  let dragDepth = 0;
+  document.body.addEventListener('dragenter', (e) => { e.preventDefault(); dragDepth++; stage.classList.add('dropping'); });
+  document.body.addEventListener('dragover', (e) => e.preventDefault());
+  document.body.addEventListener('dragleave', () => { if (--dragDepth <= 0) { dragDepth = 0; stage.classList.remove('dropping'); } });
+  document.body.addEventListener('drop', (e) => {
+    e.preventDefault(); dragDepth = 0; stage.classList.remove('dropping');
+    useFile(e.dataTransfer.files[0]);
+  });
+  addEventListener('paste', (e) => {
+    const f = [...(e.clipboardData?.files || [])].find((x) => x.type.startsWith('image/'));
+    if (f) useFile(f);
+  });
+
+  /* ───────────── Tab 2: How It Works (Single-Screen Live Stage) ───────────── */
+  const SUMMARY = {
+    bicubic: 'Fixed 4×4 polynomial blend (0 learned parameters). Smooth and instant, but cannot create new detail.',
+    srcnn: '3-layer CNN (57.3K params) trained with MSE loss on brightness (Y). Highest PSNR (30.94 dB), zero hallucinated texture.',
+    srgan: '8-ResBlock Generator + PixelShuffle(3×) (992K params) trained with VGG19 + RaGAN Critic for realistic micro-textures.',
+  };
+  const TRADE = [
+    ['Bicubic', 29.07, 1.100, 'Analytical baseline'],
+    ['SRCNN', 30.94, 0.988, 'Best pixel fidelity (MSE)'],
+    ['SRGAN', 29.43, 0.981, 'Best perceptual realism'],
+  ];
+  const LAYERS = {
+    bicubic: [['Cubic 4×4', 'Piecewise polynomial blend', '4×4 taps', '(3, H, W)', '(3, 3H, 3W)', '0']],
+    srcnn: [
+      ['Pre-Upscale', 'Bicubic 3× + RGB→Y', 'cubic', '(3, H, W)', '(1, 3H, 3W)', '0'],
+      ['conv1 + ReLU', 'Patch extraction', '9×9 · p4', '(1, 3H, 3W)', '(64, 3H, 3W)', '5,248'],
+      ['conv2 + ReLU', 'Non-linear map', '5×5 · p2', '(64, 3H, 3W)', '(32, 3H, 3W)', '51,232'],
+      ['conv3', 'Residual ΔY', '5×5 · p2', '(32, 3H, 3W)', '(1, 3H, 3W)', '801'],
+      ['Skip + Merge', 'Y + ΔY + CbCr', 'add', '(1, 3H, 3W)', '(3, 3H, 3W)', '57,281'],
+    ],
+    srgan: [
+      ['head + PReLU', 'Shallow RGB features', '9×9 · p4', '(3, H, W)', '(64, H, W)', '15,680'],
+      ['body ×8', '8 BN-free ResBlocks (×0.2)', '3×3 · p1', '(64, H, W)', '(64, H, W)', '591,360'],
+      ['trunk + skip', 'Global feature skip', '3×3 · p1', '(64, H, W)', '(64, H, W)', '36,928'],
+      ['upsample.0', 'Sub-pixel 64→576', '3×3 · p1', '(64, H, W)', '(576, H, W)', '332,352'],
+      ['PixelShuffle(3)', 'Interleave 3× grid', 'reshape', '(576, H, W)', '(64, 3H, 3W)', '64'],
+      ['tail + skip', 'RGB detail + base', '9×9 · p4', '(64, 3H, 3W)', '(3, 3H, 3W)', '991,939'],
+    ],
+  };
+
+  function renderRefBody() {
+    $('#blurbText').textContent = SUMMARY[S.how];
+    const box = $('#refBody');
+    if (S.refTab === 'blueprint') {
+      if (S.how === 'bicubic') {
+        box.innerHTML = '<div class="noblue"><strong>No neural layers to graph.</strong> Bicubic uses 16 fixed polynomial weights around each pixel rather than learned convolutions. Switch to <strong>SRCNN</strong> or <strong>SRGAN</strong> above to view their 3D tensor blueprints.</div>';
+      } else {
+        box.innerHTML = `<a href="/assets/${S.how}_architecture.svg" target="_blank" rel="noopener" style="display:contents"><img class="blueprint" src="/assets/${S.how}_architecture.svg" alt="${NAMES[S.how]} 3D architecture"></a>`;
+      }
+    } else if (S.refTab === 'layers') {
+      box.innerHTML = '<table><thead><tr><th>Stage</th><th>Role</th><th>Kernel</th><th>In → Out</th><th>Params</th></tr></thead><tbody>'
+        + LAYERS[S.how].map((r) => `<tr><td><b>${esc(r[0])}</b></td><td>${esc(r[1])}</td><td><code>${esc(r[2])}</code></td><td><code>${esc(r[3])} → ${esc(r[4])}</code></td><td><code>${esc(r[5])}</code></td></tr>`).join('')
+        + '</tbody></table>';
+    } else {
+      const baseP = TRADE[0][1];
+      box.innerHTML = '<table><thead><tr><th>Model</th><th>Pixel Accuracy (PSNR ↑)</th><th>Perceptual Error (VGG19 ↓)</th><th>Takeaway</th></tr></thead><tbody>'
+        + TRADE.map(([n, p, v, note], i) => {
+          const bp = p === 30.94, bv = v === 0.981;
+          const delta = i === 0
+            ? '<span class="metric-delta">Baseline</span>'
+            : `<span class="metric-delta pos">+${(p - baseP).toFixed(2)} dB</span>`;
+          return `<tr><td><b>${n}</b></td>`
+            + `<td class="${bp ? 'best' : ''}"><span class="metric-cell"><span class="metric-val">${p.toFixed(2)} dB</span>${delta}${bp ? '<span class="best-pill">Best</span>' : ''}</span></td>`
+            + `<td class="${bv ? 'best' : ''}"><span class="metric-cell"><span class="metric-val">${v.toFixed(3)}</span>${bv ? '<span class="best-pill coral">Best</span>' : ''}</span></td>`
+            + `<td style="color:var(--muted)">${esc(note)}</td></tr>`;
+        }).join('')
+        + '</tbody></table>'
+        + '<p class="table-note">Average across Set5 (standard 5-image super-resolution benchmark). Higher PSNR = closer to original pixels; lower VGG19 = sharper perceived textures.</p>';
+    }
+  }
+
+  let token = 0, playing = true, cur = 0, stages = [];
+  const wait = (ms, t) => new Promise((r) => setTimeout(() => r(t === token), reduce ? 20 : ms));
+
+  function spotHTML(st) {
+    if (st.layout === 'grid') {
+      return `<div class="spot-grid-2x2">${st.tiles.slice(0, 4).map((t) => `<figure><img src="${t.src}" class="${t.px ? 'px' : ''}" alt="${esc(t.label)}">${t.label ? `<figcaption>${esc(t.label)}</figcaption>` : ''}</figure>`).join('')}</div>`;
+    }
+    if (st.layout === 'trio') {
+      return `<div class="spot-trio">${st.tiles.map((t) => `<figure><img src="${t.src}" alt="${esc(t.label)}"><figcaption>${esc(t.label)}</figcaption></figure>`).join('')}</div>`;
+    }
+    if (st.layout === 'subpixel') {
+      return `<div class="spot-subpixel"><div class="spot-sub9">${st.tiles.slice(0, 9).map((t) => `<img src="${t.src}" alt="">`).join('')}</div><div class="spot-sub-arrow">PixelShuffle<br>3×3 → 3×</div><div class="spot-sub-out"><img src="${st.tiles[9].src}" alt="Interleaved"></div></div>`;
+    }
+    const t = st.tiles[0];
+    return `<img class="spot-single ${t.px ? 'px' : ''}" src="${t.src}" alt="${esc(st.title)}">`;
+  }
+
+  function showStep(i) {
+    if (!stages.length) return;
+    cur = (i + stages.length) % stages.length;
+    const st = stages[cur];
+    const box = $('#spotlightBox');
+    box.innerHTML = `<div class="spot-content">${spotHTML(st)}</div>`;
+
+    $('#capK').textContent = `Step ${cur + 1} of ${stages.length}`;
+    $('#capTitle').textContent = st.title;
+    $('#capText').textContent = st.op;
+    $('#capBadges').innerHTML = `<span class="mini-pill">${esc(st.shape)}</span>`
+      + (st.params ? `<span class="mini-pill coral">${esc(st.params)}</span>` : '');
+
+    $$('.fstep', $('#filmstrip')).forEach((el, k) => el.classList.toggle('active', k === cur));
+    $$('.farrow', $('#filmstrip')).forEach((el, k) => el.classList.toggle('done', k < cur));
+  }
+
+  function buildFilmstrip() {
+    stages = S.pipe[S.how] || [];
+    $('#filmstrip').innerHTML = stages.map((st, i) =>
+      `${i ? '<span class="farrow" aria-hidden="true">→</span>' : ''}`
+      + `<button type="button" class="fstep" data-i="${i}"><span class="fn">0${i + 1}</span><span class="ft">${esc(st.title)}</span></button>`
+    ).join('');
+    $$('.fstep', $('#filmstrip')).forEach((b) => b.addEventListener('click', () => {
+      token++; playing = false; $('#pPlay').textContent = 'Play';
+      showStep(Number(b.dataset.i));
+    }));
+  }
+
+  async function autoLoop(t, startIdx) {
+    for (let i = startIdx; i < stages.length; i++) {
+      if (t !== token) return;
+      showStep(i);
+      if (!(await wait(2300, t))) return;
+    }
+    if (t === token) autoLoop(t, 0);
+  }
+
+  $('#pPrev').onclick = () => { token++; playing = false; $('#pPlay').textContent = 'Play'; showStep(cur - 1); };
+  $('#pNext').onclick = () => { token++; playing = false; $('#pPlay').textContent = 'Play'; showStep(cur + 1); };
+  $('#pPlay').onclick = () => {
+    if (playing) { token++; playing = false; $('#pPlay').textContent = 'Play'; }
+    else { playing = true; $('#pPlay').textContent = 'Pause'; autoLoop(++token, (cur + 1) % stages.length); }
+  };
+
+  async function loadPipeline() {
+    renderRefBody();
+    if (!S.job) return;
+    if (S.pipe && S.pipeJob === S.job.jobId) {
+      buildFilmstrip();
+      playing = true; $('#pPlay').textContent = 'Pause';
+      autoLoop(++token, 0);
+      return;
+    }
+    token++;
+    $('#spotlightBox').innerHTML = '<div class="busy-pill"><span class="spin"></span><span>Extracting live feature maps…</span></div>';
+    try {
+      const resp = await fetch('/api/pipeline/' + S.job.jobId);
+      const data = await resp.json();
+      if (!resp.ok) throw new Error(data.error || 'Pipeline failed.');
+      S.pipe = data; S.pipeJob = S.job.jobId;
+      if (S.tab !== 'how') return;
+      buildFilmstrip();
+      playing = true; $('#pPlay').textContent = 'Pause';
+      autoLoop(++token, 0);
+    } catch (err) { toast(err.message); }
+  }
+
+  /* ───────────── Top-Level & Sub-Tab Wiring ───────────── */
+  const refTabs = Seg($('#refTabs'), (v) => { S.refTab = v; renderRefBody(); });
+  const modelTabs = Seg($('#modelTabs'), (v) => { S.how = v; loadPipeline(); });
+  const mainTabs = Seg($('#mainTabs'), (v) => {
+    S.tab = v;
+    $('#view-studio').hidden = v !== 'studio';
+    $('#view-how').hidden = v !== 'how';
+    if (v === 'how') {
+      modelTabs.place();
+      refTabs.place();
+      loadPipeline();
+    } else {
+      token++;
+      leftSeg.place();
+      applyView();
+    }
+  });
+  modelTabs.select(S.how, true);
+  $('#jumpHowBtn').addEventListener('click', () => mainTabs.select('how'));
+  $('.brand').addEventListener('click', (e) => { e.preventDefault(); mainTabs.select('studio'); });
+
+  /* ───────────── Boot ───────────── */
+  async function init() {
+    setSplit(50);
+    renderRefBody();
+    try {
+      S.info = await (await fetch('/api/info')).json();
+    } catch { toast('Cannot reach local server.'); return; }
+
+    $('#device span').textContent = S.info.device === 'mps' ? 'Apple M4 · MPS' : S.info.device.toUpperCase();
+    $('#sampleChips').innerHTML = (S.info.samples || [])
+      .map((n) => `<button type="button" class="preset-chip" data-name="${esc(n)}">${esc(n)}</button>`).join('');
+    $$('#sampleChips .preset-chip').forEach((b) => b.addEventListener('click', () => {
+      S.source = { type: 'sample', name: b.dataset.name };
+      runJob();
+    }));
+
+    if (!S.info.models.srgan) S.right = 'srcnn';
+    leftSeg.place();
+    if (S.info.samples?.includes('butterfly')) runJob();
+  }
+  init();
+})();
+</script>
+</body>
+</html>
